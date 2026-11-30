@@ -1,0 +1,53 @@
+# Graphify 0.9.123 — assessment evidence (2026-11-30)
+
+**Scope of this evidence.** One static source review and five runtime probes of one release. Not an audit of its ~114k lines, and not an approval to install it.
+
+## Identity
+
+| Item | Value |
+| --- | --- |
+| Repository / tag | `Graphify-Labs/graphify`, `v0.9.123` = `5d962d2da8a9d8f50d632aaa8686d63dcf2450ff` (unsigned, lightweight tag) |
+| Package | PyPI `graphifyy` (two y). Other similarly named packages have other owners |
+| Wheel SHA-256 | `91d8602f7f6a9d17f53cabd928c5ebf37e334071d542466283684584b5b70b9d` |
+| Provenance | 246 wheel files equal the tag's blobs. PyPI attestation names the tag and commit; its signature was **not** cryptographically verified |
+| Licence | Apache-2.0 (earlier portions MIT). Extras include an AGPL grammar and an LGPL driver; the base install used here includes neither extra |
+| Churn | 48 releases between 2026-10-01 and the review |
+| Dependency lock | [`graphify-wheel-lock.sha256`](graphify-wheel-lock.sha256): 31 wheels, CPython 3.12 x86_64. Only the Graphify wheel digest was checked against a second source; the other 30 are trusted on first download |
+
+## Runtime method
+
+`python:3.12-bookworm` (`sha256:5f0cc9bc924d72614831d2b1575de5d7c4114609a0d42ca60dfc2f0abca10dd6`), offline hash-checked install, no network, non-root, read-only root, no capabilities. Fixtures: clones of the FOUNDRY and ForgeV2 baselines and of the Graphify tag (the large case). A Python audit hook recorded socket and process events. Run on a shared development machine, four CPUs.
+
+## Results
+
+| Question | Observed |
+| --- | --- |
+| Full build cost, `update --force` into an empty output | ForgeV2 0.8 s, 64 MB; FOUNDRY (documents only) 0.4 s; large (805 code files) 45 s, 333 MB RSS, 79 MB output |
+| Determinism | `graph.json` byte-identical across two builds from different paths, all three fixtures |
+| Documents without a model | `update` records Markdown structure; `extract --code-only` skips documents and fails on a documents-only repository |
+| Building from a Git-less export of a revision | Byte-identical across two export locations. ForgeV2 and FOUNDRY equal to the checkout build. Large fixture lacked two tracked documents that match its ignore rules; re-initialising the export as a throwaway repository gave a graph with no node or link difference from the checkout build. Without a repository there is no revision stamp; some sidecar files record the build path |
+| Repository-supplied `.graphifyignore` | Removed a whole source directory from the graph |
+| Output location | Default writes `graphify-out/` inside the repository (27 untracked files on ForgeV2 with `extract`). `GRAPHIFY_OUT` outside the tree left the repository clean |
+| Incremental `update` against a clean build | Modify one file on ForgeV2: equal. Rename or delete: nodes and edges missing and stale ones retained (up to 91 links missing on the large fixture). Adding one file on the large fixture: still unequal. Control with no change: equal |
+| Incremental no-op / one file, large | About 12.5 s and 570 MB RSS: saves time, loses equality |
+| Revision stamp | Not advanced by an update that changed no topology. Equal to `HEAD` for a build that included uncommitted edits (no dirty marker). Query served a symbol after its source was deleted, with no warning |
+| Interrupted full build (7 points, two build commands) | No `graph.json` left; rerun succeeded where rerun was tested |
+| Interrupted incremental update (7 effective points) | Previous graph retained with the old stamp. At the six compared points the rerun differed from a clean build by exactly as much as an uninterrupted update did |
+| Two worktrees, separate outputs, concurrent | Isolated; neither dirtied; no cross-contamination |
+| Three writers, same output | All exit 0, graph parses. Content equality not checked; treat as unsafe |
+| Upstream Git hooks | A commit in a linked worktree updated no graph; the same hooks updated it in the main checkout. Install also created `.gitattributes` |
+| Model backends | An ambient cloud variable or API key selects a hosted backend for documents. Without a key, community labelling invoked the `claude` command. With `GRAPHIFY_BACKEND=none`, neither happened |
+| Network | No socket events during code-only and structural builds. In backend-selection cases the SDKs were not installed, so absence of traffic there proves nothing about safety |
+| Processes started | Included `git` and, for Fortran sources, the system C preprocessor |
+| Query cost and writes | About 0.3 s; no files changed with the output read-only |
+| **Call accuracy** | ForgeV2: **0 of 83** cross-file (file, function) call pairs made through `import module as alias` from extensionless scripts were edges; `affected check_repo` answered "no affected nodes" although four scripts call it. Large fixture, name-based ground truth (noisy where module names repeat): 1925/2099 `from` imports, 198/202 module attributes, 136/164 aliases |
+| What source text is carried | Longer docstrings, `NOTE:` and `WHY:` comments and Markdown headings are copied into the graph and query output, including instruction-like text. Assigned values, default arguments, plain comments, Markdown body and `.env` were not. A short docstring was not |
+| Empty repository | Extraction exits non-zero with no graph |
+
+## Not tested
+
+Semantic (model) extraction; upstream skills and plugins (static review only: they write agent settings and instruct unpinned self-upgrade); the query tool server; merge of multiple graphs; languages beyond what the fixtures contain; behaviour under the ForgeV2 sandbox; token or task-quality benefit to Claude. **No saving in tokens or time for agent work is claimed.**
+
+## Conclusion
+
+Conditionally usable as a pinned, sandboxed, network-denied command-line builder and reader, with every build isolated as the [lifecycle design](graphify-lifecycle.md) describes. Not usable as shipped for unattended delivery: its hooks, skills, plugin, incremental mode and automatic backends are not relied on.
