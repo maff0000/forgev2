@@ -1,0 +1,132 @@
+bootstrap sha256 5fa242dd4efd632dae62b1b0745b989786e4fb65c37a206ecf3e5e01c5918344
+image python@sha256:d50fb7611f86d04a3b0471b46d7557818d88983fc3136726336b2a4c657aa30b
+debconf: delaying package configuration, since apt-utils is not installed
+image: Debian GNU/Linux 12 (bookworm), git version 2.39.5, bash 5.2.15(1)-release, Sudo version 1.9.13p3, shellcheck 0.9.0
+engine under test: real ForgeV2 at adb89037ea1f166720659e188cf4e0d5e9f4482a
+--- static analysis
+PASS  shellcheck (warning level and above), bootstrap and run sheet
+shellcheck notes below warning level:
+        11 SC2015
+         6 SC2016
+--- identity, engine and path refusals
+PASS  wrong host name -> BLOCKED: host name is not the designated host
+PASS  wrong machine identity -> BLOCKED: machine identity is not the designated host
+PASS  identity not supplied -> BLOCKED: expected host identity not supplied
+PASS  abbreviated base -> BLOCKED: --base-sha must be a full commit id
+PASS  engine at another commit -> BLOCKED: installed engine is not at the base commit
+PASS  system URL rewrite -> BLOCKED: system Git configuration rewrites URLs
+PASS  group-writable claude -> BLOCKED: /usr/local/bin/claude must be a root-owned program that is not group or world writable
+PASS  claude resolving into a writable directory -> BLOCKED: /tmp is writable by group or others
+PASS  /srv/src is a symbolic link -> BLOCKED: /srv/src is missing, or reached through a symbolic link
+PASS  /srv/src is a dangling link -> BLOCKED: /srv/src is missing, or reached through a symbolic link
+PASS  /srv/src group-writable -> BLOCKED: /srv/src is writable by group or others
+PASS  /srv/src not owned by root -> BLOCKED: /srv/src is not owned by root
+PASS  evidence directory is a link -> BLOCKED: /root/forgev2-evidence is missing, or reached through a symbolic link
+PASS  state directory is a link -> BLOCKED: /var/lib/forgev2-bootstrap is missing, or reached through a symbolic link
+PASS  /srv group-writable -> BLOCKED: /srv is writable by group or others
+PASS  installed engine group-writable -> BLOCKED: /srv/forgev2 is writable by group or others
+PASS  nothing written through any link
+--- occupied names and ids
+PASS  foreign account present -> BLOCKED: account or group forgedev already exists and is not ours
+PASS  rollback with no record -> BLOCKED: no record of anything this script created
+PASS  foreign account kept
+PASS  id assigned to another account -> BLOCKED: id 52001 is already assigned
+PASS  home already present -> BLOCKED: /home/forgedev or its mail file already exists
+PASS  home is a link -> BLOCKED: /home/forgev2-pl or its mail file already exists
+PASS  file already owned by the id -> BLOCKED: files on this host already belong to id 52002
+PASS  process already using the id -> BLOCKED: a running process uses id 52001
+PASS  id inside a subordinate range -> BLOCKED: id 52001 lies inside a subordinate id range
+PASS  refusals created no account, checkout or state
+PASS  preflight
+PASS  preflight names the mounts it did not search
+--- sign-in and launch check
+PASS  failed sign-in -> #BLOCKED: login for forgedev did not complete: run again
+PASS  Claude Code refuses to start -> BLOCKED: Claude Code did not start under forgedev; no key or checkout is created
+PASS  no key, grant prompt or checkout after refused start
+   terminal probe during sign-in : fd0 injected tty=/dev/pts/1  (operator terminal /dev/pts/0)
+PASS  sign-in terminal is not the operator terminal
+   terminal probe during start   : fd0 refused errno=25 tty=-;fd1 refused errno=25 tty=-;fd2 refused errno=1 tty=/dev/pts/0;
+PASS  the first account's start could not type into a terminal
+--- protection is required before any key
+PASS  no protection -> BLOCKED: main and ruleset-canary are not both under one rule set restricting updates, deletion and force pushes: apply the protection step first
+PASS  canary not covered -> BLOCKED: main and ruleset-canary are not both under one rule set restricting updates, deletion and force pushes: apply the protection step first
+PASS  main and canary under different rule sets -> BLOCKED: main and ruleset-canary are not both under one rule set restricting updates, deletion and force pushes: apply the protection step first
+PASS  force pushes not restricted -> BLOCKED: main and ruleset-canary are not both under one rule set restricting updates, deletion and force pushes: apply the protection step first
+PASS  canary branch missing -> BLOCKED: branch ruleset-canary does not exist: apply the protection step first
+PASS  no key exists after protection refusals
+--- key and grant
+PASS  pauses for the grant with status 3
+PASS  no input at the grant prompt pauses -> 
+PASS  grant claimed but not made -> BLOCKED: the key does not authenticate as the repository maff0000/forgev2
+PASS  key bound to another repository -> BLOCKED: the key does not authenticate as the repository maff0000/forgev2
+PASS  key 0600, .ssh 0700, owned by forgedev
+PASS  public key replaced by a link to a root file -> BLOCKED: /home/forgedev/.ssh/id_ed25519_forgev2.pub is not a plain private file owned by forgedev with one link (private key owner or mode)
+PASS  root file content not printed
+PASS  public key file holding the private key -> BLOCKED: the public key file does not hold exactly the expected public key
+PASS  private key not printed
+PASS  host key file replaced by a link -> BLOCKED: /home/forgedev/.ssh/known_hosts_github is not a plain private file owned by forgedev with one link (private key owner or mode)
+PASS  loose private key mode -> BLOCKED: /home/forgedev/.ssh/id_ed25519_forgev2 is not a plain private file owned by forgedev with one link (private key owner or mode)
+PASS  .ssh is a link -> BLOCKED: .ssh type, owner or mode
+--- checkout and proof against the key
+PASS  account URL rewrite -> BLOCKED: Git configuration rewrites URLs for forgedev
+PASS  read-only grant -> BLOCKED: push access refused
+PASS  incomplete checkout removed
+PASS  protection does not stop the key -> BLOCKED: PROTECTION DOES NOT STOP THIS KEY: its push to ruleset-canary was accepted. Delete the deploy key on maff0000/forgev2 now, then run rollback
+PASS  checkout removed after ineffective protection
+PASS  refused for another reason -> BLOCKED: the push to ruleset-canary failed for another reason, so protection against this key is unproven: remote: error: declined for an unrelated reason        
+PASS  protected installation changed during the run -> BLOCKED: existing identities or a protected installation changed during this run (this script or another process): investigate
+PASS  run completes and re-verifies
+PASS  neither account's start could type into a terminal
+PASS  reports LANE READY and the protection proof
+PASS  run again is safe
+PASS  main and canary unmoved, no preflight ref
+PASS  accounts locked, 0700, no extra groups
+PASS  checkout owned by forgedev, closed to others
+PASS  second account cannot read checkout or key
+PASS  no address or private key in the evidence log
+PASS  protection removed later -> BLOCKED: main and ruleset-canary are not both under one rule set restricting updates, deletion and force pushes: apply the protection step first
+PASS  real forge-start accepts the lane
+PASS  fixture shares no file with the installed engine
+--- baseline engine unit tests (recorded separately; not a bootstrap check)
+BASELINE forgedev: Ran 90 tests in 198.490s / FAILED (failures=1, skipped=1)
+   FAIL: test_private_paths_unreadable_by_commands_and_file_tools (test_forgev2.Sandbox.test_private_paths_unreadable_by_commands_and_file_tools)
+   AssertionError: '/tmp/forgev2-test-inlre0a7' not found in ['/home/forgedev', '/home/forgedev/.claude', '/tmp/forgev2-test-inlre0a7/state'] : engineer
+BASELINE root: Ran 90 tests in 163.037s / OK
+--- rollback refusals (nothing may be removed)
+PASS  engine worktree present -> BLOCKED: worktrees present; preserve and remove them first
+PASS  running process -> BLOCKED: forgedev has running processes
+PASS  uncommitted work -> BLOCKED: checkout holds uncommitted or ignored files
+PASS  unpushed commit -> BLOCKED: checkout holds unpushed commits
+PASS  unpushed commit on a detached head -> BLOCKED: checkout holds unpushed commits
+PASS  stash -> BLOCKED: checkout holds stashes
+PASS  crontab present -> BLOCKED: /var/spool/cron/crontabs/forgedev exists: remove it deliberately first
+PASS  lingering enabled -> BLOCKED: /var/lib/systemd/linger/forgev2-pl exists: remove it deliberately first
+PASS  file outside the expected places -> BLOCKED: /srv/shared/outside belongs to forgedev outside the expected places: preserve or remove it deliberately first
+PASS  record the account cannot archive -> BLOCKED: could not archive /home/forgedev for forgedev; nothing removed
+PASS  after every refusal accounts and checkout remain
+--- rollback preserves records and excludes credentials
+PASS  rollback
+PASS  accounts, groups, checkout, state and /srv/src removed
+PASS  evidence and session records archived
+PASS  no credential marker or private key in any archive
+PASS  excluded names are listed
+PASS  a link is kept as a link; its target is not read
+PASS  temporary files archived then removed
+PASS  archive digests verify; archives are root only
+PASS  root file untouched
+--- rollback of a paused, partial setup
+PASS  fresh run pauses
+PASS  rollback of the partial setup
+PASS  partial setup removed
+--- the operator run sheet, with this container substituted for the host
+PASS  digest mismatch stops before anything -> BLOCKED: the downloaded bootstrap does not match the approved digest
+PASS  unsubstituted sheet is not this host -> BLOCKED: this is not the designated host
+PASS  gh login without administration -> BLOCKED: this gh login does not administer maff0000/forgev2
+PASS  no repository change or account after those stops
+PASS  sheet applies protection then pauses for the key
+PASS  posted rule set is the stated one
+PASS  second invocation completes without any prompt
+PASS  the rule set was posted once
+PASS  sheet rollback
+PASS  installed engines unchanged from start to end
+105 passed, 0 failed
