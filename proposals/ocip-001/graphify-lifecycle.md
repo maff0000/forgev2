@@ -32,17 +32,18 @@ The engine never merges and never writes the application's canonical checkout. M
 | T2 engine entry | `forge-start`, `forge-graph status` and any `main` query compare the observed head | Anything missed, before use |
 | T3 scheduled check | One host timer, per registered project, hourly with jitter and back-off; one single-ref query; builds only on change | Merges performed outside the lifecycle while nobody is working |
 
-**Approved (ruling 4):** one bounded timer **per host**, covering that host's registered projects hourly. It is a timer that exits, not a running service. Limits and boundaries to be documented and tested before it is enabled (proposed values):
+**Approved (ruling 4):** one bounded timer **per host**, covering that host's registered projects hourly. It is a timer that exits, not a running service. The third Architect ruling (§9) accepts the initial limits: sequential projects, jitter and back-off, no overlap, one processor, 2 GiB, 10 minutes per project, 30 minutes per run, read-only credentials and no protected checkout mutation. Implementation and security approval are still required, limits are reviewed against measured performance, and a deferred project must not be starved. Other values below are proposals; all are tested before the timer is enabled:
 
 | Area | Requirement |
 | --- | --- |
 | Schedule | Hourly with up to 10 minutes of random delay; never two runs at once; projects processed one at a time |
+| Fairness | Projects are taken oldest completed check first, so one deferred by the run limit leads the next run; the age of the oldest unchecked project is recorded and an age over its bound is reported |
 | Back-off | A failing project doubles its interval up to 24 hours and resets on success; one failure does not delay others |
 | Resources | One processor, 2 GiB memory, 256 tasks, low I/O priority; 10 minutes per project, 30 minutes per run; capacity thresholds checked first |
 | Credentials | Read-only per repository, or none for public repositories; held by the service identity; never a PL or push credential; not readable by specialists |
 | Writes | Only the project's intelligence store; canonical checkout, refs and installed engines are read-only to the unit and digest-compared in tests |
 | Interruption | Pointer unchanged; temporary output discarded; journal replayed; next run rebuilds |
-| Negative tests | Push refused with the timer's credential; write to checkout refused; limit and time-out behaviour; kill at each step; unreachable remote; overlapping trigger |
+| Negative tests | Push refused with the timer's credential; write to checkout refused; limit and time-out behaviour; kill at each step; unreachable remote; overlapping trigger; more projects than one run can cover, with each reached within the bound |
 
 Procedure, identical for every trigger:
 

@@ -1,6 +1,6 @@
 # OCIP-001 — ForgeV2 engine design candidate
 
-**Status: REVISED PROPOSAL. No engine file is changed. Nothing here is approved, dispatched or installed.** Rulings of 30 November 2026 are [recorded on FOUNDRY #10](https://github.com/maff0000/foundry/issues/10#issuecomment-7281718667). Governance candidates: FOUNDRY [Amendment 007](https://github.com/maff0000/foundry/pull/11) (Architect accepted at `5d90a45`, adoption pending) and [Amendment 008, build-host governance](https://github.com/maff0000/foundry/pull/12) (not yet reviewed).
+**Status: REVISED PROPOSAL. No engine file is changed. Nothing here is approved, dispatched or installed.** Rulings of 30 November 2026 are recorded on [FOUNDRY #10](https://github.com/maff0000/foundry/issues/10), including the third Architect ruling. Governance candidates: FOUNDRY [Amendment 007](https://github.com/maff0000/foundry/pull/11) (Architect accepted at `5d90a45`, adoption pending) and [Amendment 008, build-host governance](https://github.com/maff0000/foundry/pull/12) (Architect accepted at `9b63162`, adoption pending).
 
 | Document | Content |
 | --- | --- |
@@ -10,9 +10,9 @@
 | [Infrastructure design](infrastructure-design.md) | Canonical definitions, modules, readiness, model access, candidate pins (A5) |
 | [Build-host preflight](build-host-preflight.md) | Host identity and role enforcement in the engine |
 | [Existing facilities and capacity](existing-facilities.md) | What needs no virtual machine, the tests that need more, capacity thresholds |
-| [Development-lane bootstrap](bootstrap/bootstrap-forgev2-dev-lane.sh) | Submitted [on #7](https://github.com/maff0000/forgev2/issues/7#issuecomment-7281811011); [rehearsal](bootstrap/rehearsal-2026-11-30.txt) |
+| [Development-lane bootstrap](bootstrap/bootstrap-forgev2-dev-lane.sh) | Corrected candidate, **execution approval held**: [run sheet template](bootstrap/operator-run-sheet.template.sh), [rehearsal](bootstrap/rehearsal-2026-11-30-corrected.txt); superseded candidate's [rehearsal](bootstrap/rehearsal-2026-11-30.txt) |
 | [Scaffolding design](scaffolding-design.md) | Commissioning tool, module contract, safety, release and rollback |
-| [#5 and #7](work-order-reconciliation.md) | Submitted versions, lane verdict, readiness |
+| [#5 and #7](work-order-reconciliation.md) | Exact versions and status, lane verdict, readiness |
 | [Delivery plan](delivery-plan.md) | Sequence, checkpoint, rehearsal, assurance |
 | [Draft Work Orders](work-orders/) | Drafts 03 to 06; 01 and 02 are superseded by the submitted versions |
 | [Wheel lock](graphify-wheel-lock.sha256) | Assessed dependency set (not an approval) |

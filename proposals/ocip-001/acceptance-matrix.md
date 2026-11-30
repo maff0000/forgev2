@@ -14,12 +14,12 @@ F = FOUNDRY candidate; V = this ForgeV2 design.
 | D5 | Local default; external processing only with scoped authorisation | F `VIRGIL.md`, authorisation and report schemas | DRAFTED; schema rejections tested; not enforced by any runtime |
 | D6 | Supported platform, compatibility, security, licence | V infrastructure pins | PARTLY; paper assessment; licence clearance open |
 | D7, D12 | Manifest and deployment record; responsibilities | F operations contract | DRAFTED; engine checks not built |
-| D8 | Readiness verified | V reconciliation | BLOCKED: bootstrap approval, run and key grant |
+| D8 | Readiness verified | V reconciliation | BLOCKED: bootstrap execution approval, protection, run and key grant |
 | D9 | Complete assurance then approval | V evidence | PARTLY; approval not requested |
 | D10 | Private VIRGIL repository | Private repository | DONE: created with initiation Issue only |
 | D11 | Failure recorded; commissioning and acceptance held; scoped exception | F; V outcome gate | DESIGNED |
-| D13 | Bounded exactly approved Work Orders | #5, #7 | DRAFTED: #5 and #7 v2.0 submitted; others not approvable |
-| A1 | External merge and interrupted reconciliation tests | V lifecycle | DESIGNED; timer approved with limits to prove |
+| D13 | Bounded exactly approved Work Orders | #5, #7 | DRAFTED: #5 conditionally approved, not dispatchable; #7 HELD; others not approvable |
+| A1 | External merge and interrupted reconciliation tests | V lifecycle | DESIGNED; timer limits accepted, with no starvation, to prove |
 | A2 | Negative controls in each real execution context | V lifecycle matrix | NOT PROVEN |
 | A3 | Identities, attestations, vulnerabilities, licences, register, offline, upgrade, monitoring | V evidence | PARTLY; approval HELD. Register, upgrade and rollback exercise, monitoring, licence review and sandbox proof open; see evidence for signatures and interpreter |
 | A4 | Local model performs tool use and reporting within boundaries | F `VIRGIL.md`; V paths | NOT PROVEN; persistent credential directed, not issued |
@@ -47,7 +47,7 @@ F = FOUNDRY candidate; V = this ForgeV2 design.
 | --- | --- | --- |
 | §6 | Scaffolding safety properties | DESIGNED |
 | §7 | Evidence states never counted as pass; continuous documentation; fresh-agent exercise | DRAFTED; not exercised |
-| §8 | #5 and #7 reconciled | DRAFTED: complete versions submitted; approval open |
+| §8 | #5 and #7 reconciled | PARTLY: #5 conditionally approved; #7 HELD |
 | §8 | Sandbox, versions, early rehearsal, small Work Orders, value checkpoint | DESIGNED; none run |
 | §9 | Pilot reconciliation at a Work Order boundary | Later; the pilot application was not touched |
 | §11 | Exclusions | Observed in both candidates |
@@ -62,7 +62,7 @@ F = FOUNDRY candidate; V = this ForgeV2 design.
 | SR-4 | Host timer with limits, credential boundary, recovery | DESIGNED; none tested |
 | SR-5 | Outcome refusal and exception semantics | DESIGNED |
 | SR-6, SR-7 | Canonical definitions; recorded roots | Recorded in design |
-| SR-8 | Non-root identity; lane assessment; one bootstrap | DONE: assessment; DRAFTED: bootstrap, rehearsed with stand-ins; approval open |
+| SR-8 | Non-root identity; lane assessment; one bootstrap | DONE: assessment; DRAFTED: corrected bootstrap, rehearsed with stand-ins; approval held |
 | SR-9 | VIRGIL-owned loop; qualification and permissions | DESIGNED; NOT PROVEN |
 
 ## Infrastructure simplification
