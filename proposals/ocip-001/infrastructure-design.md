@@ -18,7 +18,13 @@ infrastructure/virgil/
 
 The files are plain Compose and configuration that deploy and verify without the ForgeV2 engine; a customer without ForgeV2 receives the same bundle by digest. Images are pinned by digest, never by tag alone. Grafana and tracing are added only for a stated need.
 
-**Decision for the Architect:** definitions live here, as the ruling directs, but are consumable without ForgeV2 because VIRGIL must be separately deployable. The alternative, a separate infrastructure repository, adds a repository and release train and is not recommended now.
+**Approved (ruling 6):** the canonical definitions live here and are consumable without the engineering engine.
+
+**Roots (ruling 7):** each environment records its infrastructure root in its infrastructure record. `/srv/virgil/` is the preferred convention for our internal Linux deployments, subject to verified ownership and capacity. No absolute path is mandated globally. The record also names the host, which must hold the `shared_infrastructure` class.
+
+**Present state:** no Compose file, configuration, lock or bundle digest exists. They are OCIP-17 engineering, which needs OCIP-02 and an approved Work Order; no dispatch is authorised.
+
+**Other platforms:** existing log platforms on a host are outside this programme. Only port, name, volume, network and resource conflicts are checked; their data and configuration are not read, moved or changed.
 
 ## Modules
 
@@ -84,9 +90,24 @@ Constraints found, each to be resolved or accepted before approval:
 - The alert manager's reload and profiling endpoints cannot be disabled, so authentication and network restriction are mandatory.
 - The pinned metadata store release does not start on some recent Linux kernels; check the kernel before planning.
 
+## Local model access
+
+Directed by the Product Owner and Architect: VIRGIL has persistent access to approved local inference for development, qualification and operation.
+
+| Property | Requirement |
+| --- | --- |
+| Identity | One dedicated gateway credential per environment, never shared with engineering or an application |
+| Scope | Only approved model aliases; chat completion and model listing routes; all other routes and models refused |
+| Resource control | Limits on concurrent requests and request rate, sized so that other inference users are not starved |
+| Storage | A file readable only by the VIRGIL service identity; never in a repository, image, command line or log |
+| Lifetime | No calendar expiry and no recurring manual step. Revocable alone; replaced on incident or change of ownership |
+| Proof | Positive call; refused model, route and revoked credential; limit behaviour; absent from logs and process listings |
+
+Local inference remains the default. The gateway owner issues the credential; details are in the restricted record.
+
 ## Tests
 
-Disposable virtual machines; every automated check with a negative control.
+Isolated disposable Compose projects on the designated host, run by an operator (see [existing facilities](existing-facilities.md)); every automated check with a negative control.
 
 | Case | Expected |
 | --- | --- |
@@ -97,9 +118,10 @@ Disposable virtual machines; every automated check with a negative control.
 | Port conflict; foreign `virgil-` name | Refused; foreign resource unchanged by digest |
 | Configuration drift | Reported |
 | Interruption at each step | Resume or rollback; never reported ready |
+| Host reboot | Test V1: `NOT RUN` until observed at a planned reboot |
 | Backup and restore | Marked event and configuration recovered in a disposable instance |
 | Upgrade and rollback | Exercised, irreversible steps recorded |
-| Exposure | Unauthenticated and off-scope probes from another host rejected |
+| Exposure | Unauthenticated and off-scope probes rejected locally; off-host probe is test V2 |
 | Fresh Orchestrator instance | Commissions from canonical records only |
 
 A change to definitions updates the dependency register, documentation and tests in the same Work Order.

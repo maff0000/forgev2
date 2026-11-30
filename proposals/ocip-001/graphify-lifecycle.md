@@ -32,7 +32,17 @@ The engine never merges and never writes the application's canonical checkout. M
 | T2 engine entry | `forge-start`, `forge-graph status` and any `main` query compare the observed head | Anything missed, before use |
 | T3 scheduled check | One host timer, per registered project, hourly with jitter and back-off; one single-ref query; builds only on change | Merges performed outside the lifecycle while nobody is working |
 
-**Decision for the Architect:** T3 is the only periodic network activity. Recommended: enable it at commissioning, because without it an external merge is reconciled only at the next T1 or T2, which the ruling says is not sufficient alone. It is a timer that exits, not a running service. If it is judged uncontrolled polling, remove it and accept that gap explicitly.
+**Approved (ruling 4):** one bounded timer **per host**, covering that host's registered projects hourly. It is a timer that exits, not a running service. Limits and boundaries to be documented and tested before it is enabled (proposed values):
+
+| Area | Requirement |
+| --- | --- |
+| Schedule | Hourly with up to 10 minutes of random delay; never two runs at once; projects processed one at a time |
+| Back-off | A failing project doubles its interval up to 24 hours and resets on success; one failure does not delay others |
+| Resources | One processor, 2 GiB memory, 256 tasks, low I/O priority; 10 minutes per project, 30 minutes per run; capacity thresholds checked first |
+| Credentials | Read-only per repository, or none for public repositories; held by the service identity; never a PL or push credential; not readable by specialists |
+| Writes | Only the project's intelligence store; canonical checkout, refs and installed engines are read-only to the unit and digest-compared in tests |
+| Interruption | Pointer unchanged; temporary output discarded; journal replayed; next run rebuilds |
+| Negative tests | Push refused with the timer's credential; write to checkout refused; limit and time-out behaviour; kill at each step; unreachable remote; overlapping trigger |
 
 Procedure, identical for every trigger:
 
@@ -74,6 +84,8 @@ Repository content and graph content are hostile input.
 Each row is proven separately in each context: PL session, each specialist role, Orchestrator close-out, scheduled check and interactive session. **None is proven yet.** Containerisation, environment settings and role text are not accepted as proof. Source text in docstrings, marked comments and headings is carried into graphs and answers, including instruction-like or secret-like text: the secret scan reduces but does not remove this, and role instructions treat graph text as data.
 
 ## D11 — Engine behaviour when intelligence is missing
+
+**Approved (ruling 5):** `DELIVERED` is refused when mandatory evidence is missing unless a valid, scoped, unexpired Architect exception exists; an exception is never shown as pass; existing protections and counters are preserved.
 
 | Point | Action | If it fails after a bounded retry |
 | --- | --- | --- |

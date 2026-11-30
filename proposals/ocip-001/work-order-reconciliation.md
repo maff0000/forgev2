@@ -1,48 +1,39 @@
-# Disposition of ForgeV2 #5 and #7, and development readiness
+# ForgeV2 #5 and #7, development lane and readiness
 
-**Status: PROPOSAL for Architect decision. Neither Issue or artifact is changed.**
+**Status: submitted for Architect decision. Nothing is approved or dispatched.**
 
-## Verified position (2026-11-30)
+## Submitted versions
 
 | Item | #5 ENGINE-SANDBOX-TEST-001 | #7 FV2-SYNC-001 |
 | --- | --- | --- |
-| Artifact | v1.1 at `0490718f47c31010e28cfb2b9e59f9ab1d77c7b8` | `4cf2e5942c1deb1cccf90c44b31ba24c850aa1cb` |
-| Approval | No exact-version implementation approval of v1.1 found in the Issue comments. A later Architect acceptance covers one application's sandbox gate only and says so | Approved for bounded engineering, conditional on development-host and PL entry gates |
-| State | No implementation recorded | Blocked on a development PL credential; no PL dispatched. The Architect's credential review of 2026-11-15 requires reusing an already authorised development lane before any new write credential, a check that a PL may be launched at all, inspection of any bootstrap script, and one consolidated request |
-| Pinned base | `63b6b8ab6c6d3c12d1ef3f0aeabe2ca22fbefb82` | same |
-| Current `main` | `adb89037ea1f166720659e188cf4e0d5e9f4482a`: five documentation files differ from the base; engine code and tests are unchanged | same |
-| Conflicts now | Its own entry condition (remote main equals the base, or Architect re-approval) is unmet; it names a different execution environment from the one now designated | Names the old base; requires a dedicated non-root PL and forbids the root override, while the later development-host profile (FV2-D024) allows a shared root account |
+| New version | v2.0 `f636de1f9b306e44cfe6e9db1ccd9dd6c7d34f8e` | v2.0 `28ab324826407eb6d4a444ad2562daac9da67e26` |
+| Replaces | v1.1 `0490718`, never approved | `4cf2e59`, approved 2026-11-15 for that commit only |
+| Base | `adb89037ea1f166720659e188cf4e0d5e9f4482a` | same |
+| Executions recorded | None | None |
+| Delivery mode | Supervised sessions (earlier ruling) | Supervised sessions: **new, needs a decision** |
+| Order | First | Second; one integration rule if `main` has advanced only by #5 |
 
-## Recommended disposition
+History is kept on separate branches; nothing is closed or replaced to reset a counter.
 
-1. **#5: revise and re-approve first.** Same defects D1–D6 and file list, on current `main`, for the designated environment, with fresh environment verification. Preserve provisional results. It precedes every graph Work Order because the graph isolation claims rest on the sandbox.
-2. **#7: revise and re-approve second**, same intent and safeguards on current `main`. It lands before the graph lifecycle package changes `forge-start`. It remains distinct from graph reconciliation: #7 fast-forwards a canonical checkout, which reconciliation never touches; they may share URL verification and locking code.
-3. Both keep their history. Neither is closed or replaced to reset a counter.
+## Development lane (ruling 8)
 
-## Reconciliation with the credential review
+The existing lane was assessed read-only and is **provisioned, never operational**: account present, no Claude Code login, no use of its deploy key recorded, stale checkout, and its host is not the designated one. No credential was copied. The single bounded bootstrap and one write deploy key are [requested on #7](https://github.com/maff0000/forgev2/issues/7#issuecomment-7281811011). No shared root profile is used.
 
-The review on #7 predates the new environment designation. The repository already holds write deploy keys, one labelled for an existing development identity on another host. A key label does not prove a usable lane, a private key is not copied between hosts, and that lane was **not checked** in this work.
+**Launch:** the Product Owner starts sessions. An Orchestrator-initiated launch is untested; an earlier permission refusal remains binding.
 
-**Decision for the Architect:** either the existing lane is checked and used, if it satisfies the designation and the review, or the designated environment prevails and a further repository-scoped key is requested from the Product Owner after the review's preconditions (launch check, inspectable bootstrap script, one request) are met.
-
-## Identity choice (needed before either)
-
-| Option | Effect |
-| --- | --- |
-| **A. Dedicated non-root engine-development account (recommended)** | Meets #5 and #7 as written for identity; separates engine development from unrelated projects by ordinary file permissions as well as the specialist sandbox. Needs an account, a Claude login and a repository-scoped credential |
-| B. Shared root account under FV2-D024 | No new account. #7 must be rewritten to permit it; the specialist sandbox becomes the only boundary on a host that also runs unrelated work |
-
-## Readiness criteria for the designated environment
-
-Host designation proves none of these. Each is verified and recorded before dispatch; results and host identity stay in the restricted record.
+## Readiness of the designated host
 
 | # | Criterion | Present state |
 | --- | --- | --- |
-| ENV1 | Engine-development checkout and worktree parent, separate from installed engines | Not established |
-| ENV2 | PL identity and repository-scoped credential, positive and negative tests | Not established |
-| ENV3 | Protected installed engines unchanged (baseline digests) | Baseline observed; recording due at dispatch |
-| ENV4 | Separation from unrelated projects, including resource limits and port and name collision control | Not established |
-| ENV5 | FV2-D024 or dedicated-identity controls | Awaiting the choice above |
-| ENV6 | Disposable virtual machine boot and destroy | Capability observed, not proven |
-| ENV7 | Specialist sandbox boundary on this environment | Not run (revised #5) |
-| ENV8 | Interpreter meeting the graph producer's requirement | Not met by the system interpreter |
+| ENV1 | Engine-development checkout and worktrees, separate from installed engines | Not established; created by the bootstrap |
+| ENV2 | PL identity and repository-scoped credential, positive and negative tests | Not established; script rehearsed with stand-ins |
+| ENV3 | Installed engine unchanged | Revision observed at the base; baseline recorded at dispatch |
+| ENV4 | Separation from unrelated work and capacity | [Thresholds proposed](existing-facilities.md); a dated snapshot is restricted |
+| ENV5 | Dedicated non-root identity controls | Decided; not established |
+| ENV6 | Virtual machine | **Removed: not a prerequisite** |
+| ENV7 | Specialist sandbox boundary on this host | Not run (#5) |
+| ENV8 | Interpreter meeting the graph producer's requirement | System interpreter does not; standalone interpreter [assessed](graphify-evidence.md), not approved |
+
+**Unit-suite baseline** (disposable Debian 12 container, engine at the base): root 90 run, OK; non-root 90 run, 1 failure, 1 skipped. The failing test overrides the home directory and cannot pass for a non-root account.
+
+`main` is unprotected and a write deploy key can push it; a ruleset is recommended as a separate Product Owner action.

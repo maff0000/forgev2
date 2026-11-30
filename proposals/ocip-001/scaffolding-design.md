@@ -65,3 +65,7 @@ Language-specific logging and metrics helpers are small, versioned packages adop
 ## Release, upgrade and rollback
 
 An engine release is an accepted `main` commit installed root-owned beside the previous one; each PL launch names one install path. Upgrade: install, run the engine self-tests and `forge-commission verify` on a disposable project, switch new launches. Rollback: launch with the previous path; snapshots are keyed by producer and configuration so old and new never mix; record formats are versioned and readers refuse unknown versions. In-flight Work Orders finish on the engine that started them. Nothing is upgraded on a host without its own approval.
+
+## Build-host record
+
+Commissioning installs the approved host record with the trust rules of the [build-host preflight](build-host-preflight.md) and reports a missing or stale record as a failed mandatory item. It never creates or edits the record's content.

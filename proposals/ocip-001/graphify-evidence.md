@@ -9,7 +9,7 @@
 | Repository / tag | `Graphify-Labs/graphify`, `v0.9.123` = `5d962d2da8a9d8f50d632aaa8686d63dcf2450ff` (unsigned, lightweight tag) |
 | Package | PyPI `graphifyy` (two y). Other similarly named packages have other owners |
 | Wheel SHA-256 | `91d8602f7f6a9d17f53cabd928c5ebf37e334071d542466283684584b5b70b9d` |
-| Provenance | 246 wheel files equal the tag's blobs. PyPI attestation names the tag and commit; its signature was **not** cryptographically verified |
+| Provenance | 246 wheel files equal the tag's blobs. PyPI attestation names the tag and commit; its signature was not cryptographically verified at first assessment; see the update below |
 | Licence | Apache-2.0 (earlier portions MIT). Extras include an AGPL grammar and an LGPL driver; the base install used here includes neither extra |
 | Churn | 48 releases between 2026-10-01 and the review |
 | Dependency lock | [`graphify-wheel-lock.sha256`](graphify-wheel-lock.sha256): 31 wheels, CPython 3.12 x86_64. Digests later matched against the package index for all 31 (see dependency assessment) |
@@ -82,7 +82,7 @@ Static: wheels were read, not imported.
 | --- | --- |
 | Index digests | 31/31 match; none yanked |
 | Release against source | Graphify wheel: 246/246 files identical to the tagged tree, none extra |
-| Publisher attestations | Present for 5 (graphifyy, networkx, numpy, RapidFuzz, tree-sitter-powershell); **26 have none**. Presence read from the index; **signatures not cryptographically verified** |
+| Publisher attestations | Present for 5 (graphifyy, networkx, numpy, RapidFuzz, tree-sitter-powershell); **26 have none**. Presence read from the index; signatures verified later; see the update below |
 | Known vulnerabilities | No OSV record for any pinned version on the assessment date. Absence of records is not absence of defects |
 | Native code | 29 of 31 wheels contain native binaries, not rebuilt from source |
 | Installation-time hooks | No `.pth` files |
@@ -91,7 +91,7 @@ Static: wheels were read, not imported.
 | Offline reproducible install | Two independent hash-required installs gave identical trees (2232 files) |
 | Interpreter requirement | The release declares Python `>=3.11.5,<3.15`; the lock is CPython 3.12. An older distribution interpreter (for example 3.11.2) cannot install it |
 | Freshness | The release was two days old when assessed; the project released 48 times between 1 October and the review |
-| Not yet done | External-code register entries; upgrade and rollback exercise; advisory monitoring arrangement; verification of attestation signatures |
+| Not yet done | External-code register entries; upgrade and rollback exercise; advisory monitoring arrangement (attestation signatures were verified later; see the update below) |
 
 Upgrade (proposed): new lock, repeat of these checks, the probes and benchmark, side-by-side install, rollback by selecting the previous engine path; snapshots are keyed by producer so versions never mix. Monitoring (proposed): advisory sources checked at least weekly for the producer and quarterly review of all pins; any applicable advisory blocks new use until assessed. **Dependency approval has not been requested.**
 
@@ -102,3 +102,40 @@ Semantic (model) extraction; upstream skills and plugins (static review only: th
 ## Conclusion
 
 A candidate for use only as a pinned, sandboxed, network-denied command-line builder and reader, with every build isolated as the [lifecycle design](graphify-lifecycle.md) describes, and with its call relationships not relied on where measured recall is low. Not usable as shipped for unattended delivery: its hooks, skills, plugin, incremental mode and automatic backends are not relied on.
+
+## Update, 30 November 2026: signatures and a standalone interpreter
+
+Assessment only, in disposable containers on the designated development host. **Approval stays HELD.** The host's system Python (3.11.2) was not changed.
+
+### Wheel set
+
+All 31 files downloaded from the package index match the lock; none is yanked; the index metadata lists no known vulnerability for these versions (one source, not an advisory review). Signatures of the 5 attested files were verified cryptographically with `pypi-attestations` 0.0.29 (`sigstore` 4.6.0) against the publisher repository named in each attestation:
+
+| Distribution | Publisher repository | Result |
+| --- | --- | --- |
+| graphifyy | `Graphify-Labs/graphify` | verified |
+| networkx | `networkx/networkx` | verified |
+| numpy | `numpy/numpy-release` | verified |
+| rapidfuzz | `rapidfuzz/RapidFuzz` | verified |
+| tree_sitter_powershell | `airbus-cert/tree-sitter-powershell` | verified |
+
+The other 26 have no attestation; their only identity evidence remains the digest.
+
+### Standalone interpreter candidate
+
+| Item | Observed |
+| --- | --- |
+| Asset | `astral-sh/python-build-standalone` release `20261124`, `cpython-3.12.16+20261124-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz` |
+| SHA-256 | `7e1adaea26c959d13aa1120be1ae62a1ea1bb52adcb382679fffe9217e22adff` |
+| Digest agreement | Release checksum file and release API both match; release marked immutable: true |
+| Provenance | 1 build attestation verified (SLSA provenance, workflow `https://github.com/astral-sh/python-build-standalone/.github/workflows/release.yml@refs/heads/main`), subject digest matches. A second attestation on the same digest could not be loaded by this verifier (no transparency log entry) and is **not verified** |
+| Offline use | Debian 12 base image with no Python, no network, non-root, no capabilities: interpreter ran from its own directory (3.12.16), virtual environment created, all 31 wheels installed with required hashes, `pip check` clean, an altered digest refused, a two-function build produced a graph |
+| Size | Interpreter 109 MB; environment 205 MB |
+| Bundled libraries | OpenSSL 3.5.9 and SQLite 3.54.1 among others: they become the programme's to monitor and upgrade |
+| Licences | The install-only archive carried licence files only under its installed packages; **interpreter and bundled-library licence texts were not found in it** |
+
+Proposed form, if approved: pinned by this digest, installed root-owned beside the engine, selected by absolute path, never replacing a system interpreter; upgrade by installing beside and switching the path.
+
+### Still open
+
+Register entries; licence review (interpreter bundle and the numpy runtime text); upgrade and rollback exercise; advisory monitoring in operation; pinning of the verification tooling itself (it was not hash-locked); the sandbox and builder isolation proofs. A verified signature identifies the publisher's workflow; it says nothing about the safety of the code.
