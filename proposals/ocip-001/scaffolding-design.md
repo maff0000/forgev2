@@ -1,6 +1,6 @@
 # Proposed design — modular commissioning scaffolding
 
-**Status: PROPOSAL, no engine change made.** Implements the FOUNDRY commissioning proposal.
+**Status: REVISED PROPOSAL, no engine change made.** Implements the FOUNDRY candidate commissioning standard.
 
 ## Placement
 
@@ -45,13 +45,14 @@ Module names are exactly the checklist's `capability` values. Modules homed in t
 | Modules | Home |
 | --- | --- |
 | `agent.access`, `agent.skills`, `engine.compat`, `host.authority`, `host.deps`, `host.discovery`, `host.identity`, `host.isolation`, `repo.identity`, `repo.protect`, `repo.register`, `repo.secrets`, `repo.topology` | ForgeV2 |
-| `graph.config`, `graph.init`, `graph.install`, `graph.lifecycle`, `graph.query`, `graph.recover`, `graph.semantic`, `graph.verify` | ForgeV2 |
+| `graph.benchmark`, `graph.config`, `graph.init`, `graph.install`, `graph.isolation`, `graph.lifecycle`, `graph.query`, `graph.reconcile`, `graph.recover`, `graph.semantic`, `graph.supply`, `graph.verify` | ForgeV2 |
+| `infra.*` (see [infrastructure design](infrastructure-design.md)) | ForgeV2 |
 | `manifest.gate`, `obs.alerts`, `obs.delivery`, `obs.graylog`, `obs.health`, `obs.identity`, `obs.independence`, `obs.logs`, `obs.metrics`, `obs.otel`, `obs.redaction`, `obs.revision` | ForgeV2 |
 | `core.accept`, `core.docs`, `core.evidence`, `core.idempotency`, `core.journal`, `core.state` | ForgeV2 |
 | `handover.accept`, `handover.alerts`, `handover.docs`, `handover.graph`, `handover.identity`, `handover.obs`, `virgil.egress`, `virgil.enforce`, `virgil.install` | VIRGIL repository |
 | `estate.register`, `estate.relate`, `estate.scope`, `estate.verify` | VIRGIL repository |
 
-Shared infrastructure is connected to, not created, by these modules. Standing up log or metric servers is a separate, separately approved infrastructure package.
+Application modules connect to shared infrastructure. The `infra.*` modules establish it once per environment from canonical definitions, only under a recorded grant; see the [infrastructure design](infrastructure-design.md).
 
 ## Engine protections kept
 

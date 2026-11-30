@@ -1,58 +1,96 @@
-# Proposed design — Graphify lifecycle owned by ForgeV2
+# Design candidate — Graphify lifecycle owned by ForgeV2
 
-**Status: PROPOSAL, no engine change made.** Basis: [evidence](graphify-evidence.md).
+**Status: REVISED PROPOSAL, no engine change made.** Implements decisions D3, D4, D11 and corrections A1 and A2 recorded on FOUNDRY Issue #10. Basis: [evidence](graphify-evidence.md). Nothing here has run inside the engine.
 
-## One rule instead of many hooks
+## One rule
 
-> A graph snapshot is identified by the content it was built from. Whoever needs intelligence asks for the snapshot of the current content; if it does not exist it is built from empty; nothing else is ever presented as current.
+> A graph snapshot is identified by the content it was built from. Whoever needs intelligence asks for the snapshot of that content; if it does not exist it is built from empty; nothing else is ever presented as current.
 
-Checkout, pull, merge, rebase, branch switch, rename and delete all change content, so they need no separate handler. There are no Git hooks, watchers, daemons or incremental updates.
+Content-keyed full rebuilds. No upstream hooks, plugin, agent skills, tool server, automatic upgrade or incremental update. No model-backed extraction; semantic state is always `NOT_PERFORMED`. The producer sits behind an engine-owned interface (`build`, `verify`, `query`, `status`) so it can be replaced.
 
 ## Build
 
-1. Copy the content into a temporary directory: `git archive` of a commit, or for a working tree the tracked and untracked-unignored files. Initialise it as a throwaway repository with all copied files added.
-2. Remove repository-supplied `graphify-out/`, `.graphifyignore`, `.graphifyrc` and provider files. Apply engine-managed exclusions (secrets, generated and vendored output); a project exclusion is added only through commissioning configuration and is part of the snapshot identity.
-3. Run `graphify update <copy> --force` in a `bubblewrap` sandbox: no network, empty home, only the copy and an empty output writable, a cleared engine-defined environment with model backends and self-refresh disabled (`GRAPHIFY_BACKEND=none`, `GRAPHIFY_NO_AUTO_REFRESH=1`), and time and memory limits.
-4. Drop HTML output (it references remote scripts) and path sidecars. Validate: JSON parses, every tracked eligible code file appears or is listed as unrepresented, secret scan passes.
-5. Write provenance, then rename the directory into place in one step. A snapshot without valid provenance does not exist.
+1. **Materialise content from Git objects.** For a commit, write each blob listed by `ls-tree` with `cat-file`. No checkout and no `archive`, so repository attributes, filters, `export-ignore` and hooks never apply. Symbolic links and submodules are not materialised; they are listed as unrepresented. For a working tree, copy tracked and untracked-unignored regular files under the same rules. Initialise the copy as a throwaway repository.
+2. Remove repository-supplied graph output, ignore, configuration and provider files. Apply engine-managed exclusions (secrets, generated and vendored output); a project exclusion enters only through commissioning configuration and is part of the snapshot identity.
+3. Run the pinned producer in the isolation profile below, with a cleared engine-defined environment, model backends and self-refresh disabled, and time and memory limits. Further hardening requirements are held in the restricted engineering record.
+4. Validate output: expected files only, no links, size limit, schema, every source path relative and inside the input set, secret scan, every eligible tracked code file represented or listed as unrepresented. HTML and path sidecars are dropped.
+5. Write provenance, then rename into place in one step. A snapshot without valid provenance does not exist.
 
-## Identity and provenance
+## Identity, storage and states
 
-Snapshot key = repository identity, content digest (commit and tree SHA, or a working-tree manifest digest marked `WORKING`), Graphify wheel digest, dependency lock digest, configuration digest. Provenance records those, the output digest, file coverage, build time, engine revision, and `semantic: NOT_PERFORMED`. The producer's own revision stamp is ignored.
+Snapshot key = repository identity, commit and tree (or working-tree manifest digest marked `WORKING`), producer wheel digest, dependency lock digest, configuration digest, input document digests. Provenance adds output digest, coverage, duration, engine revision and `semantic: NOT_PERFORMED`. The producer's own revision stamp is ignored. A documentation change changes the key, so an older graph is `stale`.
 
-## Storage and isolation
+Store: `<WORKTREES>/.forge-intel/`, outside every worktree, scratch directory and account home; written only by the builder; added to the specialist sandbox's `denyWrite` list. One store per project. Readers verify key and output digest before use. Base, candidate, main and released snapshots are retained. States are `current`, `stale`, `failed`, `missing`.
 
-`<WORKTREES>/.forge-intel/<key>/`: written by the PL account, read-only to specialists (their sandbox grants no write there; also listed in `denyWrite`), outside every worktree so `git add -A` cannot commit it, outside scratch so a specialist cannot poison it. One store per project. Worktrees with equal content share a snapshot; different content has different keys. A reader verifies key and output digest before use. Retention keeps base, candidate, main and released revisions; others are pruned.
+## A1 — Automatic reconciliation of the authoritative main graph
 
-## When the engine acts
+The engine never merges and never writes the application's canonical checkout. Merges happen on GitHub, so reconciliation is triggered around the existing lifecycle:
 
-The graph is an advisory aid, so the proposal is that its failure labels the delivery and does not stop it (decision D11; the alternative is to block).
-
-| Lifecycle point | Action | If it still fails after a bounded retry |
+| Trigger | When | Covers |
 | --- | --- | --- |
-| Commissioning | First build, or `AWAITING_SOURCE` for a repository with no eligible file | Item not passed |
-| `forge-start` | Ensure base snapshot | Continue, recorded `GRAPH_UNAVAILABLE` |
-| Engineer or interactive session working | `forge-graph` builds a `WORKING` snapshot on demand when the tree digest changed | Answer refused; use source search |
-| `forge-commit` | Ensure candidate snapshot | Commit stands, recorded `GRAPH_UNAVAILABLE` |
-| `forge-dispatch` | Verify the snapshot for the exact candidate and pass its path | Reviewer is told no graph is available; no other graph is substituted |
-| Push, close | Record snapshot identity or unavailability in the delivery record | Checklist F1 shows not passed; the Architect decides on acceptance |
-| After merge | Ensure snapshot of the new `main` on next start or `forge-graph sync` | Stale state reported |
-| Engine or Graphify upgrade | Key changes, so snapshots rebuild | Previous engine install remains the rollback |
+| T1 close-out | Required step in `ORCHESTRATOR.md`: after the Orchestrator verifies the merge commit it runs `forge-graph reconcile --expect <sha>` | Approved merges, immediately |
+| T2 engine entry | `forge-start`, `forge-graph status` and any `main` query compare the observed head | Anything missed, before use |
+| T3 scheduled check | One host timer, per registered project, hourly with jitter and back-off; one single-ref query; builds only on change | Merges performed outside the lifecycle while nobody is working |
 
-Recovery is always delete the temporary directory and build from empty. A snapshot that fails verification is treated as unavailable, never used.
+**Decision for the Architect:** T3 is the only periodic network activity. Recommended: enable it at commissioning, because without it an external merge is reconciled only at the next T1 or T2, which the ruling says is not sufficient alone. It is a timer that exits, not a running service. If it is judged uncontrolled polling, remove it and accept that gap explicitly.
 
-## Queries
+Procedure, identical for every trigger:
 
-One root-owned read-only command, `forge-graph`, offers `query`, `explain`, `path`, `affected`, `section` and `status`. It selects the snapshot by content, sets the engine-defined environment, prints revision, coverage and the semantic state with every answer, and exposes no other Graphify command. Specialists reach it on their fixed `PATH`; this must be proven from a real dispatch. Project sessions get a ForgeV2-owned instruction block and skill. The upstream installer, skill, hooks, plugin and tool server are not used.
+1. Take the store lock. Query the head of `main` at the remote URL verified by the engine's existing repository checks.
+2. Equal to the main pointer: record the check time and stop.
+3. Journal the intended revision; `main` now reports `stale` with that revision.
+4. Fetch into a **store-owned bare mirror** with hooks disabled, no tags and no submodules. The canonical checkout, its refs, worktrees and the engine installation are untouched. Nothing is pushed.
+5. Build and verify, then replace the main pointer atomically and close the journal.
 
-## What the graph may be used for
+A `main` answer is `current` only when the pointer equals the head observed by that request; if the head cannot be observed it is `stale: head not verified`. A non-fast-forward move is reconciled to the observed head and recorded as a finding. Interruption leaves the pointer unchanged; the next trigger discards the temporary directory and rebuilds. Repeated or concurrent triggers serialise on the lock and are no-ops once current.
 
-Navigation and hypothesis. **An empty or small result never shows that something is unused or safe**: in ForgeV2's own scripts, calls through an imported module alias were missed entirely (0 of 83; cause not isolated; the same style mostly resolved on a larger codebase). Role instructions require source search before any claim about callers or impact, and assurance verdicts cite source, not graph output. Graph text is untrusted data that can carry instructions.
+Negative tests: merge made in the web interface; process killed at each step; remote unreachable; credential refused; head moves during build; forced head rewrite; two concurrent triggers; canonical checkout, refs and engine digests identical before and after.
 
-## Semantic freshness
+## A2 — Isolation of building and querying
 
-Only deterministic extraction runs: code structure and Markdown headings and marked comments. No model backend is approved, so meaning-level document intelligence is `NOT_PERFORMED` and shown as such. Enabling it needs an Architect decision on provider, data transfer, cost and assurance.
+Repository content and graph content are hostile input.
+
+**Build profile.** `bubblewrap`: all namespaces unshared (so no network), die with parent, new session, no capabilities, cleared environment, empty home and `/tmp`, read-only system and producer runtime, input read-only, one empty output writable, nothing else mounted; wall-clock, processor, memory, process and file-size limits. **The builder never runs as an administrative account.** When the engine runs as root on a development host, it first switches to a dedicated unprivileged account and only then enters the sandbox; a user namespace created by root does not by itself drop file authority.
+
+**Query profile.** Specialists already run in a sandbox that forbids nested namespaces (`allowNestedUserNamespaces: false` in `sandbox_settings`), so inside a specialist that sandbox is the boundary: no network, store read-only. Outside a specialist (PL, Orchestrator, interactive session) `forge-graph` applies the build profile with the snapshot read-only. Only `query`, `explain`, `path`, `affected`, `section` and `status` are exposed.
+
+| Required coverage | Control | Negative control that must fail safely |
+| --- | --- | --- |
+| Execution identity | Named non-administrative builder | Builder asked to read a file only the PL or root can read |
+| Network denial | Unshared network; specialist strict empty allowlist | Connection and name resolution attempts from builder and specialist |
+| Filesystem | Explicit binds only | Read and write attempts on home, credentials, other project, engine, canonical checkout |
+| Engine configuration | Environment cleared and defined by engine | Hostile ambient variables and keys select nothing |
+| Repository configuration | Removed before build | Ignore, configuration and provider files have no effect |
+| Hostile contents | No repository code runs in any context | Seeded hostile files placed to trigger execution |
+| Links, traversal | Not materialised; output paths validated | Absolute, parent and symlink escapes, including swapped during copy |
+| Sensitive files | Engine exclusions plus output secret scan | Seeded markers absent from graph and answers |
+| Environment | Cleared | Marker variables invisible |
+| Output validation | Step 4 | Oversized, malformed, extra-file and foreign-path output refused |
+| Resources | Limits | Deep, huge and looping inputs terminate within limits |
+| Concurrency | Lock, unique temporaries | Parallel builders and readers |
+| Interruption | Atomic publish | Kill at each step leaves nothing usable partial |
+| Protected storage | Outside writable roots; `denyWrite` | Engineer and reviewer attempts to alter a snapshot or pointer |
+
+Each row is proven separately in each context: PL session, each specialist role, Orchestrator close-out, scheduled check and interactive session. **None is proven yet.** Containerisation, environment settings and role text are not accepted as proof. Source text in docstrings, marked comments and headings is carried into graphs and answers, including instruction-like or secret-like text: the secret scan reduces but does not remove this, and role instructions treat graph text as data.
+
+## D11 — Engine behaviour when intelligence is missing
+
+| Point | Action | If it fails after a bounded retry |
+| --- | --- | --- |
+| Commissioning | First build, or `AWAITING_SOURCE` where there is no eligible file | Commissioning does not pass |
+| `forge-start` | Ensure base snapshot | Work continues; ledger records `GRAPH_UNAVAILABLE` |
+| Engineer or interactive work | `WORKING` snapshot on demand | Answer refused; use source search |
+| `forge-commit` | Ensure candidate snapshot | Commit stands; recorded |
+| `forge-dispatch` | Verify the exact candidate snapshot and pass its path | Reviewer told none is available; no other graph substituted |
+| `forge-ledger` outcome | `DELIVERED` requires verified candidate evidence | **`DELIVERED` refused** unless the ledger holds an Architect exception reference with scope and unexpired date; otherwise the outcome is `ESCALATED: GRAPH_EVIDENCE_MISSING` |
+| Push and report | Delivery record states `CURRENT`, `MISSING` or `EXCEPTION` | Shown as such; never pass |
+
+The engine can record an exception reference but cannot authenticate its author where logins are shared; the Architect confirms it at acceptance. These rules apply to projects bound under the commissioning standard.
+
+## Queries and agent instructions
+
+`forge-graph` is referenced by absolute path in each assignment and prints revision, state, coverage and semantic state with every answer. Use is navigation and hypothesis. For relationship types recorded as unreliable for a language, instructions require source search. Assurance verdicts cite source.
 
 ## Cost
 
-Full build observed at under 1 s for the framework repositories and 45 s, 333 MB RSS and 79 MB output for 805 code files. Candidate builds add that once per candidate. A size limit that blocks with a clear message is part of the engine work. No token saving is claimed; benefit is measured in the pilot.
+Full builds observed under 1 s for the framework repositories and 45 s, 333 MB resident and 79 MB output for 805 code files, outside any sandbox. A size limit with a clear failure is part of the work. No saving of model context or time is claimed.

@@ -1,6 +1,6 @@
 # Graphify 0.9.123 — assessment evidence (2026-11-30)
 
-**Scope of this evidence.** One static source review and five runtime probes of one release. Not an audit of its ~114k lines, and not an approval to install it.
+**Scope of this evidence.** One static source review, five runtime probes, a dependency assessment and a usefulness benchmark of one release. Not an audit of its ~114k lines, and not an approval to install it.
 
 ## Identity
 
@@ -12,7 +12,7 @@
 | Provenance | 246 wheel files equal the tag's blobs. PyPI attestation names the tag and commit; its signature was **not** cryptographically verified |
 | Licence | Apache-2.0 (earlier portions MIT). Extras include an AGPL grammar and an LGPL driver; the base install used here includes neither extra |
 | Churn | 48 releases between 2026-10-01 and the review |
-| Dependency lock | [`graphify-wheel-lock.sha256`](graphify-wheel-lock.sha256): 31 wheels, CPython 3.12 x86_64. Only the Graphify wheel digest was checked against a second source; the other 30 are trusted on first download |
+| Dependency lock | [`graphify-wheel-lock.sha256`](graphify-wheel-lock.sha256): 31 wheels, CPython 3.12 x86_64. Digests later matched against the package index for all 31 (see dependency assessment) |
 
 ## Runtime method
 
@@ -40,9 +40,60 @@
 | Network | No socket events during code-only and structural builds. In backend-selection cases the SDKs were not installed, so absence of traffic there proves nothing about safety |
 | Processes started | Included `git` and, for Fortran sources, the system C preprocessor |
 | Query cost and writes | About 0.3 s; no files changed with the output read-only |
-| **Call accuracy** | ForgeV2: **0 of 83** cross-file (file, function) call pairs made through `import module as alias` from extensionless scripts were edges; `affected check_repo` answered "no affected nodes" although four scripts call it. Large fixture, name-based ground truth (noisy where module names repeat): 1925/2099 `from` imports, 198/202 module attributes, 136/164 aliases |
+| **Call accuracy** | ForgeV2: **0 of 83** cross-file (file, function) call pairs made through `import module as alias` from extensionless scripts were edges (cause isolated below); `affected check_repo` answered "no affected nodes" although four scripts call it. Large fixture, name-based ground truth (noisy where module names repeat): 1925/2099 `from` imports, 198/202 module attributes, 136/164 aliases |
 | What source text is carried | Longer docstrings, `NOTE:` and `WHY:` comments and Markdown headings are copied into the graph and query output, including instruction-like text. Assigned values, default arguments, plain comments, Markdown body and `.env` were not. A short docstring was not |
 | Empty repository | Extraction exits non-zero with no graph |
+
+## Why the calls are missed (A6)
+
+A controlled comparison varied import form, file extension, directory layout and call site; ground truth is written by hand in [`benchmark/graph_benchmark.py`](benchmark/graph_benchmark.py). The import edge was present in all 48 cases. The **call** edge:
+
+| Call site | `import m` | `import m as H` | `from m import f` | `from m import f as g` |
+| --- | --- | --- | --- | --- |
+| Top level of a script, `.py` and extensionless | 0/6 | 0/6 | 0/6 | 0/6 |
+| Inside a function, `.py` | 1/3 (same directory only) | 0/3 | 3/3 | 3/3 |
+| Inside a function, extensionless | 1/3 (same directory only) | 0/3 | 3/3 | 0/3 |
+
+Further cases: aliasing a package module to its own final name resolved; aliasing it to a different name did not. ForgeV2 calls its library through a different-name alias, which never produced a call edge in any tested form. **The 0 of 83 result stands.**
+
+## Representative corpus (A6)
+
+Python, JavaScript, TypeScript, shell, Go and Markdown, small and synthetic.
+
+| Measure | Result |
+| --- | --- |
+| Files represented | 20/20 |
+| Definitions found | 33/33 |
+| Calls | 17/21: Python 6/8, JavaScript 4/4, TypeScript 4/4, shell 2/3, Go 1/2 |
+| Imports | 13/14 (shell `source` missed) |
+| Inheritance | 3/3 |
+| Unexpected edges in the checked relationships | none observed |
+| Traps (comment mention, same-named function, dynamic `getattr` call) | none became a false edge |
+| Repeat builds | same node and link sets across runs and paths; only the commit stamp follows the commit |
+| Build time | about 0.4 to 0.5 s |
+
+Against the proposed minimum criteria in the FOUNDRY candidate, this corpus passes file and definition coverage, falls below call recall for Python-style module calls and has too few samples per language to establish any language as reliable. **Not yet measured:** task accuracy and model context consumed with and without the graph, query usefulness, and resources at repository scale beyond the single large fixture. No benefit to agent work is established.
+
+## Dependency assessment (A3)
+
+Static: wheels were read, not imported.
+
+| Check | Result |
+| --- | --- |
+| Index digests | 31/31 match; none yanked |
+| Release against source | Graphify wheel: 246/246 files identical to the tagged tree, none extra |
+| Publisher attestations | Present for 5 (graphifyy, networkx, numpy, RapidFuzz, tree-sitter-powershell); **26 have none**. Presence read from the index; **signatures not cryptographically verified** |
+| Known vulnerabilities | No OSV record for any pinned version on the assessment date. Absence of records is not absence of defects |
+| Native code | 29 of 31 wheels contain native binaries, not rebuilt from source |
+| Installation-time hooks | No `.pth` files |
+| Licences | Graphify Apache-2.0 (earlier portions MIT); others MIT, BSD-3-Clause or similar permissive by metadata. Several grammar packages declare no licence classifier and need their files read for the register |
+| **Licence review item** | The numpy wheel bundles OpenBLAS and Fortran runtime code and its licence file includes GPL-3.0 text with the GCC Runtime Library Exception. Needs review before customer redistribution |
+| Offline reproducible install | Two independent hash-required installs gave identical trees (2232 files) |
+| Interpreter requirement | The release declares Python `>=3.11.5,<3.15`; the lock is CPython 3.12. An older distribution interpreter (for example 3.11.2) cannot install it |
+| Freshness | The release was two days old when assessed; the project released 48 times between 1 October and the review |
+| Not yet done | External-code register entries; upgrade and rollback exercise; advisory monitoring arrangement; verification of attestation signatures |
+
+Upgrade (proposed): new lock, repeat of these checks, the probes and benchmark, side-by-side install, rollback by selecting the previous engine path; snapshots are keyed by producer so versions never mix. Monitoring (proposed): advisory sources checked at least weekly for the producer and quarterly review of all pins; any applicable advisory blocks new use until assessed. **Dependency approval has not been requested.**
 
 ## Not tested
 
@@ -50,4 +101,4 @@ Semantic (model) extraction; upstream skills and plugins (static review only: th
 
 ## Conclusion
 
-Conditionally usable as a pinned, sandboxed, network-denied command-line builder and reader, with every build isolated as the [lifecycle design](graphify-lifecycle.md) describes. Not usable as shipped for unattended delivery: its hooks, skills, plugin, incremental mode and automatic backends are not relied on.
+A candidate for use only as a pinned, sandboxed, network-denied command-line builder and reader, with every build isolated as the [lifecycle design](graphify-lifecycle.md) describes, and with its call relationships not relied on where measured recall is low. Not usable as shipped for unattended delivery: its hooks, skills, plugin, incremental mode and automatic backends are not relied on.
