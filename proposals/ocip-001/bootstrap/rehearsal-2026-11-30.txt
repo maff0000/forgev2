@@ -1,0 +1,63 @@
+syntax ok
+shellcheck: not installed on host
+image python@sha256:d50fb7611f86d04a3b0471b46d7557818d88983fc3136726336b2a4c657aa30b
+debconf: delaying package configuration, since apt-utils is not installed
+image: Debian GNU/Linux 12 (bookworm), git version 2.39.5, 5.2.15(1)-release
+engine under test: real ForgeV2 at adb89037ea1f166720659e188cf4e0d5e9f4482a
+PASS  wrong host name -> BLOCKED: host name is not the designated host
+PASS  wrong machine identity -> BLOCKED: machine identity is not the designated host
+PASS  identity not supplied -> BLOCKED: expected host identity not supplied
+PASS  abbreviated base -> BLOCKED: --base-sha must be a full commit id
+PASS  engine at another commit -> BLOCKED: installed engine is not at the base commit
+PASS  system URL rewrite -> BLOCKED: system Git configuration rewrites URLs
+PASS  writable claude binary -> BLOCKED: /usr/local/bin/claude must be root-owned and not group or world writable
+PASS  refusals created nothing
+PASS  foreign account present -> BLOCKED: account forgedev already exists and is not ours
+PASS  rollback with no record -> BLOCKED: no record of anything this script created
+PASS  foreign account kept
+PASS  launch check before accounts -> BLOCKED: accounts were not created by this script; run the accounts stage
+PASS  preflight
+PASS  accounts
+PASS  accounts locked, 0700, no extra groups
+PASS  second accounts run -> BLOCKED: bootstrap state already present; use rollback first
+PASS  key before launch check -> BLOCKED: launch-check has not passed
+PASS  not logged in -> BLOCKED: forgedev is not logged in
+PASS  start refused -> BLOCKED: Claude Code did not start under forgedev; create no credential or checkout
+PASS  no key after refused start -> BLOCKED: launch-check has not passed
+PASS  no key or checkout exists
+PASS  launch check
+PASS  checkout before key -> BLOCKED: no key; run the key stage
+PASS  key
+PASS  key 0600, .ssh 0700, owned by forgedev
+PASS  key not replaced -> BLOCKED: key already exists
+PASS  grant not made -> BLOCKED: key does not authenticate as the repository maff0000/forgev2
+PASS  key bound to another repository -> BLOCKED: key does not authenticate as the repository maff0000/forgev2
+PASS  account URL rewrite -> BLOCKED: Git configuration rewrites URLs for forgedev
+PASS  loose key mode -> BLOCKED: private key owner or mode
+PASS  read-only grant -> BLOCKED: push access refused
+PASS  incomplete checkout removed
+PASS  checkout
+PASS  checkout owned by forgedev, no group write or world access
+PASS  no preflight ref created
+PASS  second account cannot read checkout or key
+PASS  no address or private key in evidence
+PASS  real forge-start accepts the lane
+PASS  rollback with an engine worktree -> BLOCKED: worktrees present; preserve and remove them first
+BASELINE unit tests as forgedev: Ran 90 tests in 209.190s FAILED (failures=1, skipped=1)
+         1 FAIL: test_private_paths_unreadable_by_commands_and_file_tools 
+BASELINE unit tests as root: Ran 90 tests in 131.599s OK
+PASS  rollback with running process -> BLOCKED: forgedev has running processes
+Terminated
+PASS  rollback with uncommitted work -> BLOCKED: checkout holds uncommitted or ignored files
+PASS  rollback with unpushed commit -> BLOCKED: checkout holds unpushed commits
+PASS  rollback with a worktree -> BLOCKED: worktrees present; preserve and remove them first
+PASS  rollback
+PASS  accounts, checkout and state removed; evidence kept
+PASS  installed engine unchanged
+46 passed, 0 failed
+rc=0
+temp and container removed
+host: accounts still absent
+host: ls: cannot access '/srv/src': No such file or directory
+host: ls: cannot access '/var/lib/forgev2-bootstrap': No such file or directory
+host: ls: cannot access '/root/forgev2-evidence': No such file or directory
