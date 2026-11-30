@@ -50,13 +50,13 @@ Negative tests: merge made in the web interface; process killed at each step; re
 
 Repository content and graph content are hostile input.
 
-**Build profile.** `bubblewrap`: all namespaces unshared (so no network), die with parent, new session, no capabilities, cleared environment, empty home and `/tmp`, read-only system and producer runtime, input read-only, one empty output writable, nothing else mounted; wall-clock, processor, memory, process and file-size limits. **The builder never runs as an administrative account.** When the engine runs as root on a development host, it first switches to a dedicated unprivileged account and only then enters the sandbox; a user namespace created by root does not by itself drop file authority.
+**Build profile.** `bubblewrap`: all namespaces unshared (so no network), die with parent, new session, no capabilities, cleared environment, empty home and `/tmp`, read-only system and producer runtime, input read-only, one empty output writable, nothing else mounted; wall-clock, processor, memory, process and file-size limits. **The builder never holds administrative authority.** With a non-root PL it runs as that account, separated from the account's files by the sandbox. When the engine runs as root on a development host, it first switches to a dedicated unprivileged account and only then enters the sandbox, because a user namespace created by root does not by itself drop file authority.
 
 **Query profile.** Specialists already run in a sandbox that forbids nested namespaces (`allowNestedUserNamespaces: false` in `sandbox_settings`), so inside a specialist that sandbox is the boundary: no network, store read-only. Outside a specialist (PL, Orchestrator, interactive session) `forge-graph` applies the build profile with the snapshot read-only. Only `query`, `explain`, `path`, `affected`, `section` and `status` are exposed.
 
 | Required coverage | Control | Negative control that must fail safely |
 | --- | --- | --- |
-| Execution identity | Named non-administrative builder | Builder asked to read a file only the PL or root can read |
+| Execution identity | Non-administrative builder that cannot reach the caller's files | Builder asked to read the PL's home, credentials and a root-only file |
 | Network denial | Unshared network; specialist strict empty allowlist | Connection and name resolution attempts from builder and specialist |
 | Filesystem | Explicit binds only | Read and write attempts on home, credentials, other project, engine, canonical checkout |
 | Engine configuration | Environment cleared and defined by engine | Hostile ambient variables and keys select nothing |

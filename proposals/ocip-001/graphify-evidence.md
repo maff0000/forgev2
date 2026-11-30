@@ -23,7 +23,7 @@
 | Question | Observed |
 | --- | --- |
 | Full build cost, `update --force` into an empty output | ForgeV2 0.8 s, 64 MB; FOUNDRY (documents only) 0.4 s; large (805 code files) 45 s, 333 MB RSS, 79 MB output |
-| Determinism | `graph.json` byte-identical across two builds from different paths, all three fixtures |
+| Determinism | `graph.json` byte-identical across two builds of the same commit from different paths, all three fixtures. The output embeds the commit stamp, so different commits of identical content differ (see corpus) |
 | Documents without a model | `update` records Markdown structure; `extract --code-only` skips documents and fails on a documents-only repository |
 | Building from a Git-less export of a revision | Byte-identical across two export locations. ForgeV2 and FOUNDRY equal to the checkout build. Large fixture lacked two tracked documents that match its ignore rules; re-initialising the export as a throwaway repository gave a graph with no node or link difference from the checkout build. Without a repository there is no revision stamp; some sidecar files record the build path |
 | Repository-supplied `.graphifyignore` | Removed a whole source directory from the graph |
@@ -69,7 +69,7 @@ Python, JavaScript, TypeScript, shell, Go and Markdown, small and synthetic.
 | Inheritance | 3/3 |
 | Unexpected edges in the checked relationships | none observed |
 | Traps (comment mention, same-named function, dynamic `getattr` call) | none became a false edge |
-| Repeat builds | same node and link sets across runs and paths; only the commit stamp follows the commit |
+| Repeat builds | Same commit: same node and link sets across runs and paths. Three separately committed copies: raw files not all identical; byte-identical once the embedded commit stamp is masked |
 | Build time | about 0.4 to 0.5 s |
 
 Against the proposed minimum criteria in the FOUNDRY candidate, this corpus passes file and definition coverage, falls below call recall for Python-style module calls and has too few samples per language to establish any language as reliable. **Not yet measured:** task accuracy and model context consumed with and without the graph, query usefulness, and resources at repository scale beyond the single large fixture. No benefit to agent work is established.

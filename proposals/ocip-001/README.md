@@ -2,8 +2,11 @@
 
 **Status: REVISED PROPOSAL. No engine file is changed. Nothing here is approved, dispatched or installed.** Decisions and rulings of 30 November 2026 are recorded on [FOUNDRY #10](https://github.com/maff0000/foundry/issues/10); the governance candidate is in FOUNDRY.
 
+**First decision:** [infrastructure sequencing](delivery-plan.md#sequencing-decision-needed-first).
+
 | Document | Content |
 | --- | --- |
+| [Acceptance matrix](acceptance-matrix.md) | Every ruling requirement, its evidence and its present state |
 | [Graphify lifecycle](graphify-lifecycle.md) | Builds, main reconciliation (A1), isolation (A2), failure behaviour (D11) |
 | [Graphify evidence](graphify-evidence.md) | Identity, probes, dependency assessment (A3), benchmark (A6) |
 | [Infrastructure design](infrastructure-design.md) | Canonical definitions, modules, readiness, candidate pins (A5) |

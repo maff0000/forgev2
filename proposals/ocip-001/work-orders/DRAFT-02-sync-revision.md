@@ -6,7 +6,7 @@
 | --- | --- |
 | Base | Current `main` after the revised #5 merge, recorded in the revision |
 | Environment | The designated engine-development environment with verified `host:/path` |
-| Identity and credential | Per the identity choice; repository-scoped engine credential; no application credential reused |
+| Identity and credential | Per the identity choice and the 2026-11-15 credential review: existing authorised lane first; launch permission checked before any new credential; repository-scoped; no application credential reused or copied |
 | Scope, required implementation, must-pass tests, exclusions | Unchanged, including: non-root PL, no root override, no new daemon, unchanged sandbox and counters |
 | Compatibility note | URL verification and locking written so graph reconciliation can reuse them; reconciliation itself is out of scope |
 

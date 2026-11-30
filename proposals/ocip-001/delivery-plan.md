@@ -2,6 +2,15 @@
 
 **Status: PROPOSAL. Nothing is approved for dispatch.** `OCIP-nn` names a work package, not a Work Order. Checklist mapping: [table](checklist-item-to-work-package.tsv).
 
+## Sequencing decision needed first
+
+The Product Owner directed a new reference log platform; the ruling also places a value checkpoint after OCIP-05 before later increments. The infrastructure does not depend on the graph engine.
+
+- **Recommended:** run infrastructure (OCIP-17, 18) as a second lane after OCIP-02. The checkpoint still gates graph-dependent and later application work.
+- **Alternative:** hold OCIP-17 and 18 until after the checkpoint, if the Architect reads it as gating every later increment.
+
+Either way the shortest route to the reference installation is: adoption, revised #5, OCIP-02, 17, then 18 under a grant.
+
 ## Prerequisites
 
 | # | Prerequisite | Needed from | Blocks |
@@ -21,21 +30,19 @@
 | 1 | OCIP-01 | foundry | Adopt the approved Amendment 007 candidate (documentation merge) |
 | 2 | Revised #5 | forgev2 | Sandbox boundary proven |
 | 3 | OCIP-02 | forgev2 | Commissioning core: module contract, journal, record; read-only discovery |
+| lane B | OCIP-17 | forgev2 | Infrastructure definitions and modules; no host change (recommended: starts after 3) |
+| lane B | OCIP-18 | forgev2 and operator | Reference installation under grant; independent verification |
 | 4 | OCIP-03 | forgev2 | Locked offline producer install and verification; register |
 | 5 | OCIP-04 | forgev2 | Builder, isolation negative controls, store, provenance, recovery |
 | 6 | Revised #7 | forgev2 | Trusted checkout synchronisation |
 | 7 | OCIP-05 | forgev2 | Delivery triggers, main reconciliation, `forge-graph`, outcome gate |
 | **—** | **Value checkpoint** | | **Architect decides continue, supplement, replace or stop** |
-| 8 | OCIP-17 | forgev2 | Infrastructure definitions and modules; no host change |
-| 9 | OCIP-18 | forgev2 and operator | Reference installation under grant; independent verification |
-| 10 | OCIP-06, 07 | forgev2 | Working-tree snapshots and instructions; field contract and application modules |
-| 11 | OCIP-08, 09, 10 | forgev2 | Ingestion and outage proofs; delivery gates; two test applications |
-| 12 | OCIP-11, 12, 13 | virgil | Enforced profile and local-model qualification; reports; fault-to-recovery proof |
-| 13 | OCIP-14, 15 | virgil | Customer-scoped estate; cross-application proof |
-| 14 | OCIP-16 | each changed repository | Documentation, fresh-agent commissioning, release evidence |
-| 15 | Pilot package | pilot product | Separate approval |
-
-**Decision for the Architect:** the reference infrastructure (17, 18) does not depend on the graph. It sits after the checkpoint by default because the ruling gates later increments on it; it may be moved ahead if the Architect treats it as independent.
+| 8 | OCIP-06, 07 | forgev2 | Working-tree snapshots and instructions; field contract and application modules |
+| 9 | OCIP-08, 09, 10 | forgev2 | Ingestion and outage proofs; delivery gates; two test applications |
+| 10 | OCIP-11, 12, 13 | virgil | Enforced profile and local-model qualification; reports; fault-to-recovery proof |
+| 11 | OCIP-14, 15 | virgil | Customer-scoped estate; cross-application proof |
+| 12 | OCIP-16 | each changed repository | Documentation, fresh-agent commissioning, release evidence |
+| 13 | Pilot package | pilot product | Separate approval |
 
 Packages are split into Work Orders before approval so an Engineer execution finishes within the 30-minute specialist limit with correction capacity. Expect about 25 to 35 engineering Work Orders; this is a judgement. No splitting or replacement after exhaustion.
 
