@@ -119,6 +119,7 @@ Isolated disposable Compose projects on the designated host, run by an operator 
 | Configuration drift | Reported |
 | Interruption at each step | Resume or rollback; never reported ready |
 | Host reboot | Test V1: `NOT RUN` until observed at a planned reboot |
+| Resource and platform faults | Component faults within enforced limits; host-level faults are test V3: `NOT RUN` |
 | Backup and restore | Marked event and configuration recovered in a disposable instance |
 | Upgrade and rollback | Exercised, irreversible steps recorded |
 | Exposure | Unauthenticated and off-scope probes rejected locally; off-host probe is test V2 |

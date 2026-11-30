@@ -71,7 +71,7 @@ F = FOUNDRY candidate; V = this ForgeV2 design.
 | --- | --- | --- |
 | S-1 | Existing log platforms outside the programme | DONE in records: conflict checks only |
 | S-2 | Persistent gateway credential | Requirement DRAFTED; not issued |
-| S-3 | Virtual machine only where demonstrated | [Analysis](existing-facilities.md): no prerequisite; V1 and V2 `NOT RUN` |
+| S-3 | Virtual machine only where demonstrated | [Analysis](existing-facilities.md): no prerequisite; V1, V2 and V3 `NOT RUN` |
 | S-4 | Reuse first | Applied to the plan |
 
 ## Build-host governance

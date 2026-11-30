@@ -96,7 +96,7 @@ Drafts 03 to 06 lack an Issue, a verified `host:/path` and approval, so none mee
 | Isolation matrix per execution context | Development environment | 04, 05 |
 | Stale and wrong graph; source and document change; rename; delete | Fixtures against clean build and source search | 04, 06 |
 | Worktrees, switch, commit, merge, external merge, interrupted reconciliation | Disposable repository through the real engine | 05 |
-| Infrastructure matrix in the [infrastructure design](infrastructure-design.md) | Isolated disposable project, then reference; [two tests need more](existing-facilities.md) | 17, 18 |
+| Infrastructure matrix in the [infrastructure design](infrastructure-design.md) | Isolated disposable project, then reference; [three tests need more](existing-facilities.md) | 17, 18 |
 | Wrong host, changed identity, missing class, stale record, no relocation | Real engine on the designated host | 19 |
 | Ingestion, metrics, health, revision, application outage independence | Reference stack | 08, 10 |
 | Local-model qualification; mutation rejection; injection resistance; customer isolation | Synthetic faults, two scopes | 11, 14 |

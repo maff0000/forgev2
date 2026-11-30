@@ -9,7 +9,7 @@
 | [Graphify evidence](graphify-evidence.md) | Identity, probes, dependency assessment (A3), benchmark (A6) |
 | [Infrastructure design](infrastructure-design.md) | Canonical definitions, modules, readiness, model access, candidate pins (A5) |
 | [Build-host preflight](build-host-preflight.md) | Host identity and role enforcement in the engine |
-| [Existing facilities and capacity](existing-facilities.md) | What needs no virtual machine, the two tests that need more, capacity thresholds |
+| [Existing facilities and capacity](existing-facilities.md) | What needs no virtual machine, the tests that need more, capacity thresholds |
 | [Development-lane bootstrap](bootstrap/bootstrap-forgev2-dev-lane.sh) | Submitted [on #7](https://github.com/maff0000/forgev2/issues/7#issuecomment-7281811011); [rehearsal](bootstrap/rehearsal-2026-11-30.txt) |
 | [Scaffolding design](scaffolding-design.md) | Commissioning tool, module contract, safety, release and rollback |
 | [#5 and #7](work-order-reconciliation.md) | Submitted versions, lane verdict, readiness |
