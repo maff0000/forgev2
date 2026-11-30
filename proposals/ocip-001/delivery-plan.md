@@ -6,17 +6,21 @@
 
 **Approved (ruling 1):** OCIP-17 and OCIP-18 are an independent infrastructure lane after OCIP-02. The value checkpoint does not block it. The two lanes run concurrently only when the [capacity thresholds](existing-facilities.md#capacity-thresholds-proposed) for both hold.
 
-Shortest route to the reference installation: adoption, development lane, #5, OCIP-02, 17, then 18 under a grant. Build-host enforcement is mandatory, so #7 and OCIP-19 now come before OCIP-02; until OCIP-19 is accepted each Work Order verifies the host record at its entry gate.
+**Proposed order, for Architect decision:** build-host enforcement is mandatory, so #7 and OCIP-19 are placed before OCIP-02. Route to the reference installation: adoption, development lane, #5, #7, OCIP-19, OCIP-02, 17, then 18 under a grant. The cost is that Amendment 008 review and OCIP-19 acceptance then precede commissioning and both lanes.
+
+**Alternative:** OCIP-02 directly after #5. Shorter, but until OCIP-19 is accepted the host record is checked by hand at each Work Order's entry gate and nothing enforces it.
+
+In either order, #5 and #7 run before enforcement exists and rely on that hand check.
 
 ## Prerequisites
 
 | # | Prerequisite | From | Blocks | State |
 | --- | --- | --- | --- | --- |
 | P1 | Amendment 007 adopted | Product Owner | All governed work | Architect accepted `5d90a45`; adoption pending |
-| P2 | Amendment 008 reviewed at an exact version | Architect, Product Owner | OCIP-19 | Submitted |
+| P2 | Amendment 008 reviewed at an exact version | Architect, Product Owner | OCIP-19; in the proposed order, OCIP-02 onward | Submitted |
 | P3 | Development lane: [bootstrap and one write deploy key](https://github.com/maff0000/forgev2/issues/7#issuecomment-7281811011) | Architect review; Product Owner runs and grants | All engineering | Submitted |
 | P4 | #5 v2.0 approved (`f636de1`), delivered, sandbox run clean on the host | Architect, Product Owner | OCIP-02 onward | Submitted |
-| P5 | #7 v2.0 approved (`28ab324`) and delivered | Architect | OCIP-19, OCIP-05 | Submitted; includes a delivery-mode decision |
+| P5 | #7 v2.0 approved (`28ab324`) and delivered | Architect | OCIP-19, OCIP-05; in the proposed order, OCIP-02 onward | Submitted; includes a delivery-mode decision |
 | P6 | Dependency approval of the exact graph producer, lock and interpreter | Architect; Product Owner for licence risk | OCIP-03 | **HELD** |
 | P7 | Internal-use licence direction, then dependency approval of infrastructure images | Product Owner, Architect | OCIP-17 approval of images; OCIP-18 | Open |
 | P8 | Installation grant naming the bundle digest, after a capacity assessment | Product Owner | OCIP-18 | Bundle does not exist |
