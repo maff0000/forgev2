@@ -13,7 +13,7 @@
 | [Scaffolding design](scaffolding-design.md) | Commissioning tool, module contract, safety, release and rollback |
 | [#5 and #7 disposition](work-order-reconciliation.md) | Conflicts, recommendation, environment readiness |
 | [Delivery plan](delivery-plan.md) | Sequence, checkpoint, rehearsal, assurance |
-| [Draft Work Orders](work-orders/) | Four initial drafts |
+| [Draft Work Orders](work-orders/) | Five initial drafts |
 | [Wheel lock](graphify-wheel-lock.sha256) | Assessed dependency set (not an approval) |
 | [Benchmark](benchmark/graph_benchmark.py) | Hand-written ground truth and runner |
 | [Checklist mapping](checklist-item-to-work-package.tsv) | Item to work package |

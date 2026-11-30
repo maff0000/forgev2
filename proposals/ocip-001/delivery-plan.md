@@ -65,6 +65,7 @@ None of the task value measurements exists yet.
 | [FV2-SYNC-001 revision](work-orders/DRAFT-02-sync-revision.md) | Current checkout without manual work |
 | [OCIP-02a](work-orders/DRAFT-03-commissioning-core.md) | Commissioning core, read-only |
 | [OCIP-04a](work-orders/DRAFT-04-graph-builder-isolation.md) | Isolated builder and negative controls |
+| [OCIP-17a](work-orders/DRAFT-05-infrastructure-definitions.md) | Shared stack definitions, bundle digest, disposable first start |
 
 Drafts lack an Issue, a verified `host:/path` and approval, so none meets the Work Order contract yet.
 
