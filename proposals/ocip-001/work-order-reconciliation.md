@@ -38,11 +38,11 @@ Host designation proves none of these. Each is verified and recorded before disp
 
 | # | Criterion | Present state |
 | --- | --- | --- |
-| R1 | Engine-development checkout and worktree parent, separate from installed engines | Not established |
-| R2 | PL identity and repository-scoped credential, positive and negative tests | Not established |
-| R3 | Protected installed engines unchanged (baseline digests) | Baseline observed; recording due at dispatch |
-| R4 | Separation from unrelated projects, including resource limits and port and name collision control | Not established |
-| R5 | FV2-D024 or dedicated-identity controls | Awaiting the choice above |
-| R6 | Disposable virtual machine boot and destroy | Capability observed, not proven |
-| R7 | Specialist sandbox boundary on this environment | Not run (revised #5) |
-| R8 | Interpreter meeting the graph producer's requirement | Not met by the system interpreter |
+| ENV1 | Engine-development checkout and worktree parent, separate from installed engines | Not established |
+| ENV2 | PL identity and repository-scoped credential, positive and negative tests | Not established |
+| ENV3 | Protected installed engines unchanged (baseline digests) | Baseline observed; recording due at dispatch |
+| ENV4 | Separation from unrelated projects, including resource limits and port and name collision control | Not established |
+| ENV5 | FV2-D024 or dedicated-identity controls | Awaiting the choice above |
+| ENV6 | Disposable virtual machine boot and destroy | Capability observed, not proven |
+| ENV7 | Specialist sandbox boundary on this environment | Not run (revised #5) |
+| ENV8 | Interpreter meeting the graph producer's requirement | Not met by the system interpreter |

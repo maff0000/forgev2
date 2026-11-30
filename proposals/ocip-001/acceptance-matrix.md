@@ -14,7 +14,7 @@ F = FOUNDRY candidate; V = this ForgeV2 design.
 | D5 | Local default; external processing only with scoped authorisation | F `VIRGIL.md`, authorisation and report schemas | DRAFTED; schema rejections tested; not enforced by any runtime |
 | D6 | Supported platform, compatibility, security, licence | V infrastructure pins | PARTLY; paper assessment; licence clearance open |
 | D7, D12 | Manifest and deployment record; responsibilities | F operations contract | DRAFTED; engine checks not built |
-| D8 | Readiness R1–R8 verified | V reconciliation | BLOCKED: authorisation and identity |
+| D8 | Readiness ENV1–ENV8 verified | V reconciliation | BLOCKED: authorisation and identity |
 | D9 | Complete assurance then approval | V evidence | PARTLY; approval not requested |
 | D10 | Private VIRGIL repository | Private repository | DONE: created with initiation Issue only |
 | D11 | Failure recorded; commissioning and acceptance held; scoped exception | F; V outcome gate | DESIGNED |
