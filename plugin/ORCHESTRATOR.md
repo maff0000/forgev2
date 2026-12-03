@@ -88,7 +88,7 @@ Parse it and validate it before acting:
    equal to that status. (The authoritative ledger is in the PL account's private
    state directory during the run, which the Orchestrator does not read; it
    records the counters it can observe, from the PL result and this committed
-   copy, in the project's GitHub continuity record at each dispatch boundary and
+   copy, in the project's GitHub continuity record when a PL run returns and
    before a handover.) A `BLOCKED` result at the identity gate or at intake has no
    ledger.
 
