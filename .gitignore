@@ -18,7 +18,7 @@ credentials.json
 secrets/
 *.secret
 
-# Local/ephemeral state — Redis is messaging only, nothing durable here either
+# Local/ephemeral state — nothing durable here; Git and GitHub are the record
 *.local.json
 .forge-state/
 

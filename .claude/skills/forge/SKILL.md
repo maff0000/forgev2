@@ -351,9 +351,9 @@ off.
 
 Clean, reconstructable Git history. PR with the evidence trail — Auditor
 verdict, replayable interaction steps for anything browser-verified,
-before/after state — landed in the repo, not left fabric-only. Fabric may
-carry the live "auditing now" / "verdict is X" message during the session;
-it must never be the only place the evidence lives.
+before/after state — landed in the repo, not left in a session. A session's live
+"auditing now" / "verdict is X" message is transient; the evidence lives in
+the repo and GitHub, nowhere else.
 
 **The Auditor's dispatch prompt goes into the evidence trail verbatim,
 beside the verdict it produced.** §6's test — would you give this same
