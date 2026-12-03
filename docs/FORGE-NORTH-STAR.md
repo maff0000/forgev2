@@ -103,7 +103,8 @@ evidence truth. GitHub is durable external collaboration and scrutiny truth.
 Transient runtime state is not architectural truth. Redis or another live
 state mechanism may be introduced only if an observed operational problem
 genuinely requires it, and even then never for anything durable — this is a
-hard constraint, not a preference. It is the direct fix for what retired
+hard constraint, not a preference. (FV2-D025: no live state or memory service is
+part of the delivery loop or carries project state.) It is the direct fix for what retired
 PBGv2: an auto-resume/timer mechanism that treated Redis as durable
 coordination state instead of a message bus, and burned a week of tokens in
 one night.
