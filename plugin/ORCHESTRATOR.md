@@ -86,7 +86,10 @@ Parse it and validate it before acting:
 4. If the WO reached the worktree stage, the ledger copy committed with the
    delivery record, `<worktrees>/<WO>/.forge/<WO>/ledger.json`, has `"outcome"`
    equal to that status. (The authoritative ledger is in the PL account's private
-   state directory.) A `BLOCKED` result at the identity gate or at intake has no
+   state directory during the run, which the Orchestrator does not read; it
+   records the counters it can observe, from the PL result and this committed
+   copy, in the project's GitHub continuity record when a PL run returns and
+   before a handover.) A `BLOCKED` result at the identity gate or at intake has no
    ledger.
 
 If any check fails, treat the run as **BLOCKED (malformed PL result)**. Keep
