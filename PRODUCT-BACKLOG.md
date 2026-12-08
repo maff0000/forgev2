@@ -20,4 +20,4 @@ The backlog is outcome-oriented and deliberately short. A separate approved, ver
 
 **Near-term architectural sequence:** Verify Stage 1 records and approved direction → prepare `ENGINE-PACKAGING-001` WO for FV2-001 → test packaging without deploying to `/srv` → progress through project/worktree, intake, assurance and loop controls → portable Orchestrator → PACMAN pilot. This is a proposed dependency order, not implementation authority.
 
-**Priority authority:** the Product Owner. **Architecture/refinement:** the Architect. Product Vision/backlog exact-version acceptance and Stage 1 closure are not yet recorded.
+**Priority authority:** the Product Owner. **Architecture/refinement:** the Architect. The earlier version's approval and Stage 1 closure are recorded in Issue #1; this revision awaits exact acceptance.

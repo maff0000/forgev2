@@ -1,6 +1,6 @@
 # Operating model
 
-`Human + the Architect PID → PL (driving Claude Code session) → Engineer/Auditor subagents → GitHub → the Architect scrutiny`
+`Human + Architect PID → PL (driving Claude Code session) → Engineer/Auditor subagents → GitHub → the Architect scrutiny`
 
 The Human Product Owner participates in PID creation/start, genuinely
 unavoidable product decisions, and final acceptance. Routine technical

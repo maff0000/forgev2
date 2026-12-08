@@ -10,14 +10,14 @@ ForgeV2 is **AI-first**. This is a task list for Claude, **not** a self-installe
 claude plugin validate <checkout>/plugin            # must pass
 # Launch PL with --plugin-dir <engine checkout>/plugin (never a user-scope copy)
 python3 -m unittest discover -s <checkout>/tests    # plugin self-tests
-<checkout>/tests/host/sandbox-boundary.sh <checkout>/plugin root   # as root, development machine only
+<checkout>/tests/host/sandbox-boundary.sh <checkout>/plugin root   # as root; being repaired under issue #5, cannot pass yet
 ```
 
 Prerequisites on the development machine: the installation below, `git`, `python3`, gitleaks installed root-owned at `/usr/local/bin/gitleaks` from the official release after checking the archive against the release-published SHA-256 (v8.30.1 linux x64: archive `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb`, binary `88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509`; the plugin refuses any other build unless its SHA-256 is listed in `FORGE_GITLEAKS_SHA256`), and, only for a Work Order that pushes, push access to the target repository from the account running the PL.
 
 ## Installation (root, the default)
 
-ForgeV2 is an internal engineering tool (FV2-D026). The Orchestrator, the PL and every specialist run locally as the existing root account, with its existing Claude login and Git credential, on any compatible development machine. No account is created or switched, and no sudoers rule, extra credential or remote route is needed. No machine needs a separate sign-off: `forge-start` records the machine name, project root and worktree in the ledger. Not for customer or production installations, and not on a machine that also runs live services or holds customer data without explicit approval.
+ForgeV2 is an internal engineering tool (FV2-D026). The Orchestrator, the PL and every specialist run locally as the existing root account, with its existing Claude login and Git credential, on any compatible development machine. No account is created or switched, and no sudoers rule, extra credential or remote route is needed. No machine needs a separate sign-off: `forge-start` checks that `HOST` identifies this machine and records it, with the project root and worktree, in the ledger. Not for customer or production installations, and not on a machine that also runs live services or holds customer data without explicit approval.
 
 ```sh
 # 1. Sandbox dependencies (Debian packages)

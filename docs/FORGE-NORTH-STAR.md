@@ -3,7 +3,7 @@
 ## Purpose
 
 Forge is a lightweight development-control system for taking software
-projects from Human/the Architect-defined product intent to independently scrutinised
+projects from Human/Architect-defined product intent to independently scrutinised
 delivery.
 
 Its purpose is to let a Human point Forge at a new, existing, incomplete, or
@@ -16,7 +16,7 @@ Git/GitHub history before returning a delivery candidate.
 The destination is:
 
 ```text
-Human + the Architect
+Human + Architect
      ↓
     PID
      ↓
@@ -32,7 +32,7 @@ bounded repair when required
      ↓
 GitHub delivery candidate
      ↓
-Human + the Architect final scrutiny
+Human + Architect final scrutiny
 ```
 
 Human involvement belongs at product authority and final acceptance, not at
@@ -47,7 +47,7 @@ must solve an observed problem. Existing platform capabilities and standard
 tools are preferred over custom machinery.
 
 For user-facing work, technical correctness alone does not imply product
-acceptance. Human/the Architect may issue a `PRODUCT RED` finding against a
+acceptance. Human/Architect may issue a `PRODUCT RED` finding against a
 technically GREEN implementation, returning it to the bounded repair loop.
 User-facing PIDs must declare a presentation target — `FUNCTIONAL_ONLY`,
 `PRODUCT_USABLE`, or `PRESENTATION_POLISHED` — per
@@ -63,7 +63,7 @@ for `PRODUCT_USABLE`+ as a day-one requirement, not later polish — see
 
 ## Authority model
 
-### Human + the Architect
+### Human + Architect
 
 Own product intent, PID definition, major product/architectural authority,
 and final independent scrutiny. The Architect additionally reviews Forge's own
@@ -263,7 +263,7 @@ establish CURRENT-TRUTH
        ↓
 identify working / broken / unfinished state
        ↓
-Human + the Architect decide next useful outcome
+Human + Architect decide next useful outcome
        ↓
 PID
        ↓

@@ -164,7 +164,7 @@ checks are pattern-based; it is not a security boundary.
 | Property | Status |
 | --- | --- |
 | PL-tool gates (identity, ledger, dispatch, commit, push, secrets) | Tested: `tests/test_forgev2.py` |
-| Specialist sandbox (commands, file tools, fail-closed start) | Tested under a non-root account: `tests/host/sandbox-boundary.sh`. Not yet verified as root |
+| Specialist sandbox (commands, file tools, fail-closed start) | Tested under a non-root account at an earlier engine version: `tests/host/sandbox-boundary.sh` (being repaired under issue #5). Not yet verified as root |
 | Delivery with sandboxed specialists under a non-root account | Live runs: `docs/evidence/FORGEV2-PLUGIN-BUILD-001.md`. The root default is not yet verified |
 | Access by external engineers | **Not assessed** |
 
@@ -173,5 +173,5 @@ checks are pattern-based; it is not a security boundary.
 ```sh
 python3 -m unittest discover -s tests -v   # identity, loop limits, dispatch, sandbox settings, guard, commit/push
 claude plugin validate plugin              # manifest and components
-tests/host/sandbox-boundary.sh plugin root # as root: real sandboxed specialists
+tests/host/sandbox-boundary.sh plugin root # as root; being repaired under issue #5, cannot pass yet
 ```
