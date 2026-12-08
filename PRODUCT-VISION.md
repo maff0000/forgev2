@@ -2,7 +2,7 @@
 
 **Draft:** v0.2 · 2026-10-24 · **Route:** EXISTING initiation reconciliation · **Status:** CANDIDATE — the Product Owner's exact-version approval not yet recorded
 
-**Product Owner:** the Product Owner Scott. **Architect:** the Architect. **Governing framework:** [FOUNDRY](https://github.com/maff0000/foundry) at `aee86185aac6aa0d2ab7a243138c423292af191a`.
+**Roles:** Product Owner and Architect. **Governing framework:** [FOUNDRY](https://github.com/maff0000/foundry) at `aee86185aac6aa0d2ab7a243138c423292af191a`.
 
 ## Opportunity and beneficiaries
 

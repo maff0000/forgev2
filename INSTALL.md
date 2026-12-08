@@ -13,8 +13,6 @@ python3 -m unittest discover -s <checkout>/tests    # plugin self-tests
 <checkout>/tests/host/sandbox-boundary.sh <checkout>/plugin root   # as root, development machine only
 ```
 
-Until ENGINE-SANDBOX-TEST-001 lands, that boundary test still expects a non-root PL, so its root run is not a pass result.
-
 Prerequisites on the development machine: the installation below, `git`, `python3`, gitleaks installed root-owned at `/usr/local/bin/gitleaks` from the official release after checking the archive against the release-published SHA-256 (v8.30.1 linux x64: archive `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb`, binary `88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509`; the plugin refuses any other build unless its SHA-256 is listed in `FORGE_GITLEAKS_SHA256`), and, only for a Work Order that pushes, push access to the target repository from the account running the PL.
 
 ## Installation (root, the default)

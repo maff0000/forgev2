@@ -46,7 +46,7 @@ Each governed application owns its source, functions, GUI components, design tok
 
 ## Bounded initiation authority
 
-This mandate authorises **documentation and reconciliation only**, through a separately authorised Codex/PL assignment:
+This mandate authorises **documentation and reconciliation only**, through a separately authorised PL assignment:
 
 1. Verify exact repository/current baseline and preserve inherited V1 files and history.
 2. Verify that [initiation GitHub Issue #1](https://github.com/maff0000/forgev2/issues/1) is OPEN, matches FORGEV2-INIT-001 authority and scope, and identifies the expected starting baseline **before substantive scaffolding**. Stop if it no longer does.
@@ -55,7 +55,7 @@ This mandate authorises **documentation and reconciliation only**, through a sep
 5. Verify links, Markdown, YAML syntax, diff scope, baseline ancestry, unchanged V1 behaviour and absence of secrets.
 6. Recheck the proposed diff for host-specific security disclosures before writing to the currently public repository. Commit/push a review branch, return exact candidate SHA and Issue/compare links. **No merge, agent implementation, host provisioning, engine installation or product release.**
 
-The Mac Codex staging operator may be separately authorised for Git writes during initiation. ForgeV2 specialist agents will not receive Git/GitHub authority. PL and Orchestrator runtime roles are not yet implemented. Failed access, missing Issue, unexpected repository baseline or unsafe disclosures are STOP/BLOCKED conditions.
+A staging operator may be separately authorised for Git writes during initiation. ForgeV2 specialist agents will not receive Git/GitHub authority. PL and Orchestrator runtime roles are not yet implemented. Failed access, missing Issue, unexpected repository baseline or unsafe disclosures are STOP/BLOCKED conditions.
 
 ## Review and exit
 
