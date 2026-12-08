@@ -1,6 +1,6 @@
 # ForgeV2 — Product Vision
 
-**Draft:** v0.2 · 2026-10-24 · **Route:** EXISTING initiation reconciliation · **Status:** CANDIDATE — the Product Owner's exact-version approval not yet recorded
+**Draft:** v0.3 · 2026-12-08 · **Route:** EXISTING initiation reconciliation · **Status:** CANDIDATE — root-first and generic-role revision (FV2-D026), pending the Product Owner's exact-version acceptance. The Stage 1 approval of the earlier version [`071426b4cf2b39c39e6e6dd5be619e8afd06d8cb`](https://github.com/maff0000/forgev2/issues/1#issuecomment-6386137638) remains the historical record; initiation is not reopened.
 
 **Roles:** Product Owner and Architect. **Governing framework:** [FOUNDRY](https://github.com/maff0000/foundry) at `aee86185aac6aa0d2ab7a243138c423292af191a`.
 

@@ -16,6 +16,8 @@ Orchestrator has **not** been run yet.
 - The machine needs the set-up in `INSTALL.md`. The plugin is loaded per run with `--plugin-dir` from the engine checkout, never installed in user scope.
 - Keep projects outside root's home and ForgeV2 state (specialists cannot read those). A project has an explicitly declared `HOST`, `ROOT` and `WORKTREES`; no directory is guessed.
 - The engine checkout and any FOUNDRY reference are not application workspaces and are not changed during application Work Orders.
+- Do not run root delivery on a machine that also runs live services or holds customer data without explicit approval.
+- The delivery record holds the machine name, paths, prompts and specialist output. For a public repository set `PUSH: no` and do not publish it; a supported publication path does not exist yet.
 
 ## 1. Pass a Work Order
 

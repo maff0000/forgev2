@@ -43,7 +43,8 @@ dispatch on the exact commit reviewed, a `pass` or `completed` must be what the
 specialist itself reported, and the ledger refuses any dispatch or commit the
 current decision does not allow. The delivery record committed to the branch
 (`.forge/<WO>/`) holds the ledger, the report, every prompt and every
-specialist's final message as captured by `forge-dispatch`.
+specialist's final message as captured by `forge-dispatch`. It therefore contains the machine name, paths and
+prompts: do not push it to a public repository (no sanitised publication path exists yet; use `PUSH: no`).
 
 ## Work Order format
 

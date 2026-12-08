@@ -1,6 +1,6 @@
 # ForgeV2 — Initial Product Backlog
 
-**Draft:** v0.1 · 2026-10-24 · **Status:** CANDIDATE; relative order proposed by the Architect, pending the Product Owner's exact-version approval. A PBI is not a WO and provides no implementation authority.
+**Draft:** v0.2 · 2026-12-08 · **Status:** CANDIDATE — root-first and generic-role revision (FV2-D026), pending the Product Owner's exact-version acceptance. The Stage 1 approval of the earlier version [`071426b4cf2b39c39e6e6dd5be619e8afd06d8cb`](https://github.com/maff0000/forgev2/issues/1#issuecomment-6386137638) remains the historical record. A PBI is not a WO and provides no implementation authority.
 
 The backlog is outcome-oriented and deliberately short. A separate approved, versioned WO will define the detailed deliverable, role context, checks, paths, evidence and limits for each engineering increment. FOUNDRY governs that refinement.
 

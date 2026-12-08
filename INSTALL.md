@@ -17,7 +17,7 @@ Prerequisites on the development machine: the installation below, `git`, `python
 
 ## Installation (root, the default)
 
-ForgeV2 is an internal engineering tool (FV2-D026). The Orchestrator, the PL and every specialist run locally as the existing root account, with its existing Claude login and Git credential, on any compatible development machine. No account is created or switched, and no sudoers rule, extra credential or remote route is needed. Not for customer or production installations.
+ForgeV2 is an internal engineering tool (FV2-D026). The Orchestrator, the PL and every specialist run locally as the existing root account, with its existing Claude login and Git credential, on any compatible development machine. No account is created or switched, and no sudoers rule, extra credential or remote route is needed. No machine needs a separate sign-off: `forge-start` records the machine name, project root and worktree in the ledger. Not for customer or production installations, and not on a machine that also runs live services or holds customer data without explicit approval.
 
 ```sh
 # 1. Sandbox dependencies (Debian packages)
