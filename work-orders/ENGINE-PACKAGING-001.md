@@ -1,5 +1,7 @@
 # ENGINE-PACKAGING-001 — ForgeV2 Plugin Packaging
 
+> **FV2-D026 (2026-12-08):** this candidate's service-account, named-host and personal-name wording is superseded. It carries no dispatch authority and is to be revised before any approval.
+
 - **Status:** READINESS-RECONCILIATION CANDIDATE — no dispatch or implementation authority; CGPT exact-version approval required
 - **Work Order:** ENGINE-PACKAGING-001
 - **GitHub Issue:** [#2](https://github.com/maff0000/forgev2/issues/2)

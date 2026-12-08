@@ -10,10 +10,12 @@ ForgeV2 is **AI-first**. This is a task list for Claude, **not** a self-installe
 claude plugin validate <checkout>/plugin            # must pass
 # Launch PL with --plugin-dir <engine checkout>/plugin (never a user-scope copy)
 python3 -m unittest discover -s <checkout>/tests    # plugin self-tests
-sudo <checkout>/tests/host/os-boundary.sh <checkout>/plugin   # execution host only
+<checkout>/tests/host/sandbox-boundary.sh <checkout>/plugin root   # as root, development machine only
 ```
 
-Prerequisites on the execution host: the one-time host set-up below, `git`, `python3`, gitleaks installed root-owned at `/usr/local/bin/gitleaks` from the official release after checking the archive against the release-published SHA-256 (v8.30.1 linux x64: archive `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb`, binary `88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509`; the plugin refuses any other build unless its SHA-256 is listed in `FORGE_GITLEAKS_SHA256`), and, only for a Work Order that pushes, push access to the target repository from the account running the PL.
+Until ENGINE-SANDBOX-TEST-001 lands, that boundary test still expects a non-root PL, so its root run is not a pass result.
+
+Prerequisites on the development machine: the installation below, `git`, `python3`, gitleaks installed root-owned at `/usr/local/bin/gitleaks` from the official release after checking the archive against the release-published SHA-256 (v8.30.1 linux x64: archive `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb`, binary `88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509`; the plugin refuses any other build unless its SHA-256 is listed in `FORGE_GITLEAKS_SHA256`), and, only for a Work Order that pushes, push access to the target repository from the account running the PL.
 
 ## Installation (root, the default)
 
@@ -40,11 +42,11 @@ Then place the engine checkout outside every project, and for each project a dir
 
 ## Claude's to-do list
 
-1. **Discover the environment:** Identify the approved host, current Orchestrator/Claude setup, and whether this machine is the controller or an execution VPS. Reuse the existing control plane; do not duplicate the Orchestrator.
+1. **Discover the environment:** Identify the local development machine and its current Orchestrator/Claude setup. Reuse them; do not duplicate the Orchestrator.
 2. **Inspect source:** Verify repository identity (`maff0000/forgev2`), selected version, source integrity, and target paths. Preserve dirty work and the working ForgeV1 installation. Read only the relevant repo instructions.
 3. **Confirm product readiness:** Find and inspect the versioned `plugin/` package, its manifest, roles, and skills. If missing, report **NOT YET INSTALLABLE** and stop. Do not improvise a plugin.
-4. **Check prerequisites:** Verify the compatible Claude CLI, needed tools, Git access, and the existing root login. Prefer what already works. The Orchestrator initiates the PL using the Product Owner's existing Claude subscription; do not require separate role subscriptions. Keep PL Git credentials away from Engineer.
-5. **Install and configure:** Follow [Claude's official plugin guidance](https://code.claude.com/docs/en/plugins), validate the actual package, and make it available to the existing Orchestrator/PL. Reuse established project and worktree directories; do not change unrelated services or the provider-managed firewall.
+4. **Check prerequisites:** Verify the compatible Claude CLI, needed tools, Git access, and the existing root login. Prefer what already works. The Orchestrator initiates the PL using the Product Owner's existing Claude subscription; do not require separate role subscriptions. No credential is passed to a specialist.
+5. **Install and configure:** Follow [Claude's official plugin guidance](https://code.claude.com/docs/en/plugins), validate the actual package, and make it available to the existing Orchestrator/PL. Reuse established project and worktree directories; do not change unrelated services or network configuration.
 6. **Test:** Confirm the installed plugin/version, role discovery, Orchestrator → PL initiation, correct repository rejection cases, and the specialist sandbox boundary with disposable fixtures. Do not deploy an application as an installation test.
 7. **Finish:** Report version and exact SHA, changed paths, tests, PASS/FAIL, and any genuine blockers. If already installed correctly, say **ALREADY INSTALLED — VERIFIED**. Never claim success from documentation alone.
 

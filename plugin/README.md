@@ -20,7 +20,7 @@ and owns all Git operations. Each of the four specialists runs as a fresh, separ
 
 ## Install
 
-The execution host needs one-time setup (bubblewrap and socat, system `claude`,
+The development machine needs one-time setup (bubblewrap and socat, system `claude`,
 and root's existing Claude login); see `INSTALL.md`. Launch each PL with
 `--plugin-dir` pointing to the ForgeV2 engine checkout;
 do not install a user-scope copy. A root PL can write the checkout, so verify that it is unchanged. The engine checkout is read-only by convention during application deliveries.
@@ -151,7 +151,8 @@ checks are pattern-based; it is not a security boundary.
 
 - The specialist's Claude process itself reaches Anthropic's API; only its
   commands are offline. It can read the worktree, the project checkout and
-  anything world-readable on the host, and it reports text back to the PL.
+  anything else the account can read outside the denied paths (as root, nearly
+  everything), and it reports text back to the PL.
 - All specialists share the scratch directory.
 - The PL is a Claude session reading text written by specialists (diffs,
   reports). Its tools bound what it can do, but prompt injection into the PL is
@@ -162,7 +163,7 @@ checks are pattern-based; it is not a security boundary.
 | Property | Status |
 | --- | --- |
 | PL-tool gates (identity, ledger, dispatch, commit, push, secrets) | Tested: `tests/test_forgev2.py` |
-| Specialist sandbox (commands, file tools, fail-closed start) | Tested on the host: `tests/host/sandbox-boundary.sh` |
+| Specialist sandbox (commands, file tools, fail-closed start) | Tested under a non-root account: `tests/host/sandbox-boundary.sh`. Not yet verified as root |
 | Delivery with sandboxed specialists under a non-root account | Live runs: `docs/evidence/FORGEV2-PLUGIN-BUILD-001.md`. The root default is not yet verified |
 | Access by external engineers | **Not assessed** |
 
@@ -171,5 +172,5 @@ checks are pattern-based; it is not a security boundary.
 ```sh
 python3 -m unittest discover -s tests -v   # identity, loop limits, dispatch, sandbox settings, guard, commit/push
 claude plugin validate plugin              # manifest and components
-sudo tests/host/sandbox-boundary.sh plugin # execution host: real sandboxed specialists (needs the PL login)
+tests/host/sandbox-boundary.sh plugin root # as root: real sandboxed specialists
 ```

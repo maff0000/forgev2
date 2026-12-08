@@ -30,7 +30,8 @@ you know it. Use one file per WO, and keep it outside the target repository.
 Start one fresh PL process per Work Order from the Orchestrator's root session, and never resume or reuse a session:
 
 ```sh
-cd "$(mktemp -d)" && env FORGE_ALLOW_ROOT=1 DISABLE_AUTOUPDATER=1 PYTHONDONTWRITEBYTECODE=1 \
+cd "$(mktemp -d)" && env -i HOME=/root USER=root LOGNAME=root SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin LC_ALL=C \
+  FORGE_ALLOW_ROOT=1 DISABLE_AUTOUPDATER=1 PYTHONDONTWRITEBYTECODE=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 \
   BASH_DEFAULT_TIMEOUT_MS=2400000 BASH_MAX_TIMEOUT_MS=2400000 \
   /usr/local/bin/claude -p \
   --plugin-dir <engine checkout>/plugin \
@@ -59,7 +60,7 @@ Parse it and validate it before acting:
    `# <WO> - (DELIVERED|ESCALATED|BLOCKED)`, and `<WO>` is the Work Order you sent.
 4. If the WO reached the worktree stage, the ledger copy committed with the
    delivery record, `<worktrees>/<WO>/.forge/<WO>/ledger.json`, has `"outcome"`
-   equal to that status. (The authoritative ledger is in the PL account's private
+   equal to that status. (The authoritative ledger is in ForgeV2's private
    state directory.) A `BLOCKED` result at the identity gate or at intake has no
    ledger.
 
