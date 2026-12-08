@@ -2,7 +2,7 @@
 
 A Claude Code plugin that turns one approved task into an independently reviewed
 Git branch. The session that runs `/forgev2:deliver` is the **Project Lead (PL)**.
-It runs as the non-root `forgev2-pl` account, the one Claude login ForgeV2 uses,
+It runs as root by default, under root's one Claude login,
 and owns all Git operations. Each of the four specialists runs as a fresh, separate
 `claude -p` process under that same account, inside Claude Code's sandbox.
 
@@ -20,13 +20,10 @@ and owns all Git operations. Each of the four specialists runs as a fresh, separ
 
 ## Install
 
-The execution host needs one-time setup (bubblewrap and socat, system `claude`,
-and one Claude login for `forgev2-pl`); see `INSTALL.md`. Launch each PL with
-`--plugin-dir` pointing to the **root-owned, non-writable** ForgeV2 installation;
-do not install a second, PL-writable user-scope copy. For the planned Trinity
-deployment, the protected installation is `trinity:/srv/forgev2`; installation
-there is a separate, post-sign-off operation. Foundry, if locally installed at
-`trinity:/srv/foundry`, is likewise read-only during application deliveries.
+The development machine needs one-time setup (bubblewrap and socat, system `claude`,
+and root's existing Claude login); see `INSTALL.md`. Launch each PL with
+`--plugin-dir` pointing to the ForgeV2 engine checkout;
+do not install a user-scope copy. A root PL can write the checkout, so verify that it is unchanged. The engine checkout is read-only by convention during application deliveries.
 
 ## The loop
 
@@ -46,14 +43,15 @@ dispatch on the exact commit reviewed, a `pass` or `completed` must be what the
 specialist itself reported, and the ledger refuses any dispatch or commit the
 current decision does not allow. The delivery record committed to the branch
 (`.forge/<WO>/`) holds the ledger, the report, every prompt and every
-specialist's final message as captured by `forge-dispatch`.
+specialist's final message as captured by `forge-dispatch`. It therefore contains the machine name, paths and
+prompts: do not push it to a public repository (no sanitised publication path exists yet; use `PUSH: no`).
 
 ## Work Order format
 
 ```
 WO: WO-123
 REPO: owner/name            # exact GitHub identity; look-alikes are rejected
-HOST: dev-hostname          # the verified development/execution machine, not assumed Trinity
+HOST: dev-hostname          # the local development machine
 ROOT: /abs/path/to/checkout # canonical checkout; the PL never edits it directly
 WORKTREES: /abs/path/to/worktrees # explicit sibling of ROOT; no default
 BASE: main                  # optional
@@ -77,14 +75,12 @@ result and handles `DELIVERED` / `ESCALATED` / `BLOCKED` is described in
 before changing Git; ROOT and WORKTREES must be explicit canonical absolute
 siblings in the project's declared directory. No delivery worktree can overlap
 `/srv/forgev2`, `/srv/foundry`, or the running plugin source. These tools are
-local-filesystem tools: an Orchestrator on Trinity cannot use them to develop
-on a remote host merely by naming its IP. The approved execution/transport path
-to a remote host must exist and be tested first; otherwise return BLOCKED.
+local-filesystem tools: delivery is local, and naming a remote address does not make it work.
 
 ## Security model
 
 **One account, one login, specialists sandboxed.** The PL and every specialist run
-as `forgev2-pl`, using its single Claude login; no login is copied and no
+as the same account (root by default), using its single Claude login; no login is copied and no
 credential is passed to a specialist. Each specialist is a fresh `claude -p`
 process with a fresh, empty HOME, started by `forge-dispatch` with fixed settings:
 
@@ -142,10 +138,9 @@ sets: its proxy password (the proxy allows no hosts) and its session-inbox token
   into it without following links planted there.
 - **Projects outside the PL home:** a project or worktree inside the PL's home
   or state directory is refused (specialists could not read it anyway).
-- **Not as root:** the tools refuse to run as root unless `FORGE_ALLOW_ROOT=1`
-  (development hosts only; recorded in the ledger). On a host Matt designates as a
-  development host the PL may run as root this way (FV2-D024). Specialists can then read
-  everything root can read except root's home, Claude configuration and ForgeV2 state.
+- **Root is the default** (FV2-D026): the tools require `FORGE_ALLOW_ROOT=1` to run as root and record it in the ledger.
+  A shared identity is not separation between agents. Specialists can read everything root can except root's home,
+  Claude configuration and ForgeV2 state.
 
 **Guard hook (policy on the PL's own tool calls):** while a Work Order is open
 the PL cannot start in-process subagents or run `claude`/`bwrap` directly, makes
@@ -157,7 +152,8 @@ checks are pattern-based; it is not a security boundary.
 
 - The specialist's Claude process itself reaches Anthropic's API; only its
   commands are offline. It can read the worktree, the project checkout and
-  anything world-readable on the host, and it reports text back to the PL.
+  anything else the account can read outside the denied paths (as root, nearly
+  everything), and it reports text back to the PL.
 - All specialists share the scratch directory.
 - The PL is a Claude session reading text written by specialists (diffs,
   reports). Its tools bound what it can do, but prompt injection into the PL is
@@ -168,8 +164,8 @@ checks are pattern-based; it is not a security boundary.
 | Property | Status |
 | --- | --- |
 | PL-tool gates (identity, ledger, dispatch, commit, push, secrets) | Tested: `tests/test_forgev2.py` |
-| Specialist sandbox (commands, file tools, fail-closed start) | Tested on the host: `tests/host/sandbox-boundary.sh` |
-| Delivery with sandboxed specialists under `forgev2-pl` | Live runs: `docs/evidence/FORGEV2-PLUGIN-BUILD-001.md` |
+| Specialist sandbox (commands, file tools, fail-closed start) | Tested under a non-root account at an earlier engine version: `tests/host/sandbox-boundary.sh` (being repaired under issue #5). Not yet verified as root |
+| Delivery with sandboxed specialists under a non-root account | Live runs: `docs/evidence/FORGEV2-PLUGIN-BUILD-001.md`. The root default is not yet verified |
 | Access by external engineers | **Not assessed** |
 
 ## Tests
@@ -177,5 +173,5 @@ checks are pattern-based; it is not a security boundary.
 ```sh
 python3 -m unittest discover -s tests -v   # identity, loop limits, dispatch, sandbox settings, guard, commit/push
 claude plugin validate plugin              # manifest and components
-sudo tests/host/sandbox-boundary.sh plugin # execution host: real sandboxed specialists (needs the PL login)
+tests/host/sandbox-boundary.sh plugin root # as root; being repaired under issue #5, cannot pass yet
 ```

@@ -233,7 +233,7 @@ the section the rest of this PID exists to support.
 
 ## 14. Authority
 
-Matt is Human/Product Authority for Forge. The PL may write, decompose,
+The Product Owner is Human/Product Authority for Forge. The PL may write, decompose,
 implement, review and integrate doctrine changes inside this PID.
 
 The PL must return to the Human before: weakening the presentation-target

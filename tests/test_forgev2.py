@@ -635,7 +635,7 @@ class Guard(Base):
 
     def test_specialists_only_via_forge_dispatch(self):
         for cmd in ("claude -p 'fix the bug'", "/usr/local/bin/claude -p x", "cd /x && claude --tools Bash -p y",
-                    "bwrap --bind / / sh", "echo x | sudo -u forgev2-agent id"):
+                    "bwrap --bind / / sh", "echo x | sudo -u nobody id"):
             self.assertEqual(self.guard("Bash", {"command": cmd}), "deny", cmd)
 
     def test_subagents_allowed_again_after_close(self):

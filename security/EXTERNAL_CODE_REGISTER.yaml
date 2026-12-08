@@ -21,14 +21,14 @@ external_runtime_or_development_tools_observed:
   - name: Claude Code
     version_reported: 2.1.310
     role: >-
-      agent runtime for the PL and for every specialist run (both under forgev2-pl, one login);
+      agent runtime for the PL and for every specialist run (one account and login; root by default, FV2-D026);
       its sandbox confines the specialists' commands and file tools
     repository_incorporation: false
     provenance: >-
       Anthropic native installer for root on the development host
       (~/.local/share/claude/versions/2.1.310). Stage B copied that same file, unchanged,
-      to /usr/local/bin/claude (root:root 0755) so the non-root PL account runs a
-      root-owned binary; SHA-256 b73676430af12f97316a798b8371f81d640f90a58bdcb8f3ce56a835bb47df56
+      to /usr/local/bin/claude (root:root 0755) so that the non-root PL account of that earlier
+      set-up ran a root-owned binary; SHA-256 b73676430af12f97316a798b8371f81d640f90a58bdcb8f3ce56a835bb47df56
       before and after the copy. No new download.
     use_control: >-
       forge-dispatch refuses to start a specialist unless /usr/local/bin/claude and its
