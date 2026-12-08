@@ -1,6 +1,6 @@
 # ForgeV2 — Initial Product Backlog
 
-**Draft:** v0.1 · 2026-10-24 · **Status:** CANDIDATE; relative order proposed by CGPT, pending Matt's exact-version approval. A PBI is not a WO and provides no implementation authority.
+**Draft:** v0.1 · 2026-10-24 · **Status:** CANDIDATE; relative order proposed by the Architect, pending the Product Owner's exact-version approval. A PBI is not a WO and provides no implementation authority.
 
 The backlog is outcome-oriented and deliberately short. A separate approved, versioned WO will define the detailed deliverable, role context, checks, paths, evidence and limits for each engineering increment. FOUNDRY governs that refinement.
 
@@ -20,4 +20,4 @@ The backlog is outcome-oriented and deliberately short. A separate approved, ver
 
 **Near-term architectural sequence:** Verify Stage 1 records and approved direction → prepare `ENGINE-PACKAGING-001` WO for FV2-001 → test packaging without deploying to `/srv` → progress through project/worktree, intake, assurance and loop controls → portable Orchestrator → PACMAN pilot. This is a proposed dependency order, not implementation authority.
 
-**Priority authority:** Matt. **Architecture/refinement:** CGPT. Product Vision/backlog exact-version acceptance and Stage 1 closure are not yet recorded.
+**Priority authority:** the Product Owner. **Architecture/refinement:** the Architect. Product Vision/backlog exact-version acceptance and Stage 1 closure are not yet recorded.

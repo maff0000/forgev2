@@ -59,13 +59,14 @@ def now():
 
 
 def require_non_root():
-    """Delivery runs as a non-root account (FV2-D019). Returns True if a dev override is in use."""
+    """Root is the internal-development default (FV2-D026) but must be declared with FORGE_ALLOW_ROOT=1.
+    Returns True when running as root under that declaration."""
     if os.geteuid() != 0:
         return False
     if os.environ.get("FORGE_ALLOW_ROOT") == "1":
         return True
-    raise ForgeError("ForgeV2 delivery must not run as root; run the PL as its service account "
-                     "(FORGE_ALLOW_ROOT=1 is for a development host only)")
+    raise ForgeError("ForgeV2 delivery must not run as root without declaring it: set FORGE_ALLOW_ROOT=1 "
+                     "(internal development default, FV2-D026)")
 
 
 # --- Git -----------------------------------------------------------------
@@ -334,9 +335,9 @@ def validate_project_target(host, root, worktrees):
     """Fail closed on undeclared, remote or overlapping delivery locations.
 
     ForgeV2's Git/worktree tools currently operate on the LOCAL filesystem.
-    A controller on Trinity must not silently use its own checkout when the
-    approved development host is elsewhere. Remote execution must be explicitly
-    provisioned and verified before the PL is started on that host.
+    A controller elsewhere must not silently use its own checkout when the
+    approved development host is elsewhere. Delivery is local: a remote HOST is
+    refused.
     """
     if not host or not host.strip() or any(c.isspace() for c in host):
         raise ForgeError("HOST is mandatory: specify the verified development host")

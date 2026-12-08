@@ -1,6 +1,6 @@
 # ForgeV2 — installation checklist for Claude
 
-ForgeV2 is **AI-first**. This is a task list for Claude, **not** a self-installer or a new governance workflow. Matt supplies the target and authorises material changes; Claude carries out routine installation, fixes ordinary problems, tests, and reports the outcome.
+ForgeV2 is **AI-first**. This is a task list for Claude, **not** a self-installer or a new governance workflow. The Product Owner supplies the target and authorises material changes; Claude carries out routine installation, fixes ordinary problems, tests, and reports the outcome.
 
 **Release status:** The ForgeV2 plugin is in `plugin/` (manifest `plugin/.claude-plugin/plugin.json`, version in that file). It is pending independent review; install it from the reviewed commit only. Usage, Work Order format and the Orchestrator command are in [plugin/README.md](plugin/README.md).
 
@@ -8,70 +8,46 @@ ForgeV2 is **AI-first**. This is a task list for Claude, **not** a self-installe
 
 ```sh
 claude plugin validate <checkout>/plugin            # must pass
-# Launch PL with --plugin-dir <root-owned checkout>/plugin (never a user-scope, PL-writable copy)
+# Launch PL with --plugin-dir <engine checkout>/plugin (never a user-scope copy)
 python3 -m unittest discover -s <checkout>/tests    # plugin self-tests
 sudo <checkout>/tests/host/os-boundary.sh <checkout>/plugin   # execution host only
 ```
 
-Prerequisites on the execution host: the one-time host set-up below, `git`, `python3`, gitleaks installed root-owned at `/usr/local/bin/gitleaks` from the official release after checking the archive against the release-published SHA-256 (v8.30.1 linux x64: archive `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb`, binary `88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509`; the plugin refuses any other build unless its SHA-256 is listed in `FORGE_GITLEAKS_SHA256`), and push access for the PL account to the target repository.
+Prerequisites on the execution host: the one-time host set-up below, `git`, `python3`, gitleaks installed root-owned at `/usr/local/bin/gitleaks` from the official release after checking the archive against the release-published SHA-256 (v8.30.1 linux x64: archive `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb`, binary `88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509`; the plugin refuses any other build unless its SHA-256 is listed in `FORGE_GITLEAKS_SHA256`), and, only for a Work Order that pushes, push access to the target repository from the account running the PL.
 
-## One-time host set-up (root, with Matt's approval)
+## Installation (root, the default)
 
-ForgeV2 runs the PL and every specialist as the existing non-root `forgev2-pl` account (0700 home), under one Claude login. Specialists are confined by Claude Code's sandbox, which needs bubblewrap and socat. Claude carries out steps 1-2b and records the output; step 3 is Matt's.
+ForgeV2 is an internal engineering tool (FV2-D026). The Orchestrator, the PL and every specialist run locally as the existing root account, with its existing Claude login and Git credential, on any compatible development machine. No account is created or switched, and no sudoers rule, extra credential or remote route is needed. Not for customer or production installations.
 
 ```sh
 # 1. Sandbox dependencies (Debian packages)
 apt-get install bubblewrap socat
-# 2. Claude Code for the PL account: a root-owned copy of the verified binary already installed for root
+# 2. A root-owned copy of the verified Claude Code binary already installed for root
 install -o root -g root -m 0755 ~/.local/share/claude/versions/<version> /usr/local/bin/claude
-# 2b. Git author identity for ForgeV2's commits (forge-start refuses to start without one)
-sudo -u forgev2-pl -H git config --global user.name "<name>"
-sudo -u forgev2-pl -H git config --global user.email "<email>"
+# 3. A Git author identity, if root has none (forge-start refuses to start without one)
+git config --global user.name "<name>"; git config --global user.email "<email>"
 ```
 
-3. **Matt** logs `forgev2-pl` into his existing subscription, once (one browser sign-in; the login persists between Work Orders):
+Then place the engine checkout outside every project, and for each project a directory holding sibling `main` and `worktrees`, outside root's home. Start the PL with `FORGE_ALLOW_ROOT=1`, in a new empty directory, as [plugin/ORCHESTRATOR.md](plugin/ORCHESTRATOR.md) shows; the engine records `root_override` in the ledger. Root's user-level Claude settings, hooks, plugins and memory load into the PL session: check them before the first Work Order.
 
-```sh
-sudo -u forgev2-pl -H sh -c 'cd && DISABLE_AUTOUPDATER=1 /usr/local/bin/claude auth login'
-```
+**What this does not give.** One operating-system identity is not technical separation between agents; root-written records are not tamper-proof, and a root process can change the engine checkout. The specialist sandbox is the only technical restriction: a specialist can read everything root can outside root's home, Claude configuration and ForgeV2 state. The root profile is **not yet verified**; it is verified on a machine only after the sandbox boundary test and one synthetic delivery pass there.
 
-Verify with `sudo <checkout>/tests/host/sandbox-boundary.sh <checkout>/plugin`.
-
-### Development host (FV2-D024)
-
-On a host Matt designates as a development host, the PL and specialists may run under an existing account he names, including root, instead of `forgev2-pl`. In that case:
-
-- Step 1 (bubblewrap, socat), the root-owned `/usr/local/bin/claude` and the approved gitleaks are still required.
-- No account is created. Step 2b uses the account's existing Git identity, and step 3 is not needed when the account is already logged in to Claude.
-- When the account is root, the PL is started with `FORGE_ALLOW_ROOT=1`. The ledger records the override.
-- Start the PL in an empty directory, not in `ROOT`, a worktree or a directory with its own `CLAUDE.md`. The account's user-level Claude settings, hooks, plugins and memory load into the PL session; check them before the first Work Order.
-
-The specialists' sandbox is then the only boundary between a Work Order and everything that account can read. A root PL delivery and the sandbox boundary test have not yet been run in this profile; treat the first run on each such host as the proof. Review identity separation with Matt before using a production host.
-
-## Matt's one-line request
+## Product Owner's one-line request
 
 > Claude, review `https://github.com/maff0000/forgev2`, follow its `INSTALL.md`, install the approved ForgeV2 version on the named target, connect it to my existing Orchestrator, test it, and report PASS or the specific blocker. Reuse my working Claude subscription; do not create another login, subscription, or API key.
 
-**Target separation:** Trinity's planned `/srv/forgev2` is the immutable
-engine installation; `/srv/foundry` is an optional immutable framework
-reference. Do not create or change either on Trinity before sign-off. Every
-application WO must supply `HOST`, `ROOT` and `WORKTREES`, verified as the
-development machine and its distinct canonical checkout/worktree directory.
-The current plugin uses local Git/filesystem tools and rejects a remote `HOST`;
-the remote execution mechanism must be explicitly installed and tested before
-the Orchestrator can deliver to a different host. Do not substitute a local
-checkout or use a temp directory to get past this gate.
+**Target separation:** the engine checkout (and any FOUNDRY reference) is not an application workspace and is not changed during application Work Orders. Every application WO supplies `HOST`, `ROOT` and `WORKTREES` for the local development machine. The plugin rejects a remote `HOST`; delivery is local. Do not substitute a temporary directory to get past this gate.
 
 ## Claude's to-do list
 
 1. **Discover the environment:** Identify the approved host, current Orchestrator/Claude setup, and whether this machine is the controller or an execution VPS. Reuse the existing control plane; do not duplicate the Orchestrator.
 2. **Inspect source:** Verify repository identity (`maff0000/forgev2`), selected version, source integrity, and target paths. Preserve dirty work and the working ForgeV1 installation. Read only the relevant repo instructions.
 3. **Confirm product readiness:** Find and inspect the versioned `plugin/` package, its manifest, roles, and skills. If missing, report **NOT YET INSTALLABLE** and stop. Do not improvise a plugin.
-4. **Check prerequisites:** Verify the compatible Claude CLI, needed tools, Git access, and any existing configured service identities. Prefer what already works. The Orchestrator initiates the PL using Matt's existing Claude subscription; do not require separate role subscriptions. Keep PL Git credentials away from Engineer.
-5. **Install and configure:** Follow [Claude's official plugin guidance](https://code.claude.com/docs/en/plugins), validate the actual package, and make it available to the existing Orchestrator/PL. Reuse established non-root worktree boundaries on execution hosts; do not change unrelated services or the provider-managed firewall.
-6. **Test:** Confirm the installed plugin/version, role discovery, Orchestrator → PL initiation, correct repository rejection cases, and PL/Engineer filesystem separation with disposable fixtures. Do not deploy an application as an installation test.
+4. **Check prerequisites:** Verify the compatible Claude CLI, needed tools, Git access, and the existing root login. Prefer what already works. The Orchestrator initiates the PL using the Product Owner's existing Claude subscription; do not require separate role subscriptions. Keep PL Git credentials away from Engineer.
+5. **Install and configure:** Follow [Claude's official plugin guidance](https://code.claude.com/docs/en/plugins), validate the actual package, and make it available to the existing Orchestrator/PL. Reuse established project and worktree directories; do not change unrelated services or the provider-managed firewall.
+6. **Test:** Confirm the installed plugin/version, role discovery, Orchestrator → PL initiation, correct repository rejection cases, and the specialist sandbox boundary with disposable fixtures. Do not deploy an application as an installation test.
 7. **Finish:** Report version and exact SHA, changed paths, tests, PASS/FAIL, and any genuine blockers. If already installed correctly, say **ALREADY INSTALLED — VERIFIED**. Never claim success from documentation alone.
 
 ## Stop only for material reasons
 
-Ask Matt for **one consolidated approval** when new privileged host changes, credentials, or materially destructive operations are required. Stop on unknown host identity, missing software, failed isolation tests, or an unsatisfied security-critical prerequisite. Otherwise proceed autonomously with recoverable corrections. Do not change ForgeV1, protected engine/application roots, or engineer on unrelated projects without explicit authority.
+Ask the Product Owner for **one consolidated approval** when host changes beyond this checklist, new credentials, or materially destructive operations are required. Stop on unknown host identity, missing software, failed isolation tests, or an unsatisfied security-critical prerequisite. Otherwise proceed autonomously with recoverable corrections. Do not change ForgeV1, protected engine/application roots, or engineer on unrelated projects without explicit authority.

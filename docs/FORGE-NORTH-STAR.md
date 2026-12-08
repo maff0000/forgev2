@@ -3,7 +3,7 @@
 ## Purpose
 
 Forge is a lightweight development-control system for taking software
-projects from Human/CGPT-defined product intent to independently scrutinised
+projects from Human/the Architect-defined product intent to independently scrutinised
 delivery.
 
 Its purpose is to let a Human point Forge at a new, existing, incomplete, or
@@ -16,7 +16,7 @@ Git/GitHub history before returning a delivery candidate.
 The destination is:
 
 ```text
-Human + CGPT
+Human + the Architect
      ↓
     PID
      ↓
@@ -32,7 +32,7 @@ bounded repair when required
      ↓
 GitHub delivery candidate
      ↓
-Human + CGPT final scrutiny
+Human + the Architect final scrutiny
 ```
 
 Human involvement belongs at product authority and final acceptance, not at
@@ -47,7 +47,7 @@ must solve an observed problem. Existing platform capabilities and standard
 tools are preferred over custom machinery.
 
 For user-facing work, technical correctness alone does not imply product
-acceptance. Human/CGPT may issue a `PRODUCT RED` finding against a
+acceptance. Human/the Architect may issue a `PRODUCT RED` finding against a
 technically GREEN implementation, returning it to the bounded repair loop.
 User-facing PIDs must declare a presentation target — `FUNCTIONAL_ONLY`,
 `PRODUCT_USABLE`, or `PRESENTATION_POLISHED` — per
@@ -63,12 +63,12 @@ for `PRODUCT_USABLE`+ as a day-one requirement, not later polish — see
 
 ## Authority model
 
-### Human + CGPT
+### Human + the Architect
 
 Own product intent, PID definition, major product/architectural authority,
-and final independent scrutiny. CGPT additionally reviews Forge's own
+and final independent scrutiny. The Architect additionally reviews Forge's own
 framework code (this repository) independently, as an outside second
-opinion on the framework's own soundness — a distinct role from CGPT's
+opinion on the framework's own soundness — a distinct role from the Architect's
 per-project product-authority role above.
 
 ### PL (Project Lead)
@@ -263,7 +263,7 @@ establish CURRENT-TRUTH
        ↓
 identify working / broken / unfinished state
        ↓
-Human + CGPT decide next useful outcome
+Human + the Architect decide next useful outcome
        ↓
 PID
        ↓
