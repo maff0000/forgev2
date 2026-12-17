@@ -75,3 +75,10 @@ checkout or use a temp directory to get past this gate.
 ## Stop only for material reasons
 
 Ask Matt for **one consolidated approval** when new privileged host changes, credentials, or materially destructive operations are required. Stop on unknown host identity, missing software, failed isolation tests, or an unsatisfied security-critical prerequisite. Otherwise proceed autonomously with recoverable corrections. Do not change ForgeV1, protected engine/application roots, or engineer on unrelated projects without explicit authority.
+
+## v0.4.0 notes
+
+- Records are sealed in the private state directory and never pushed; publication is `forge-publish` under a separate Product Owner gate (`forge-push` is retired).
+- The hook runs `/usr/bin/python3 -I -B`; no engine entrypoint writes bytecode.
+- Start the PL with `GIT_OPTIONAL_LOCKS=0` and inspect the installed engine only with `git --no-optional-locks` (detection, not enforcement against root).
+- Specialists use the shared Claude configuration; writes are measured, not isolated.

@@ -873,31 +873,27 @@ class Records(Base):
             f.write(text)
 
     def test_records_published_from_pl_directory(self):
+        """v0.4: the record is sealed in place; nothing is published to the worktree."""
         self.report()
         with open(os.path.join(self.records, "prompts", "r1-auditor.md"), "w") as f:
             f.write("assess independently\n")
-        r = self.commit("WO-1: delivery record")
+        r = self.ledger_cmd("seal")
         self.assertEqual(r.returncode, 0, r.stderr)
-        files = sorted(self.sh("git show --name-only --format= HEAD", cwd=self.wt).stdout.split())
-        self.assertIn(".forge/WO-1/ledger.json", files)
-        self.assertIn(".forge/WO-1/REPORT.md", files)
-        self.assertIn(".forge/WO-1/prompts/r1-auditor.md", files)
-        self.assertEqual(len([f for f in files if f.startswith(".forge/WO-1/dispatch/")]), 4)
-        self.assertTrue(F.record_paths_ok(load(self.ledger), files))
-        published = load(os.path.join(self.wt, ".forge", "WO-1", "ledger.json"))
-        self.assertEqual(published["outcome"], "DELIVERED")
+        self.assertEqual(json.loads(r.stdout)["files"], 7)  # ledger, report, prompt, 4 dispatch outputs
+        self.assertEqual(os.listdir(os.path.join(self.wt, ".forge")), [])
+        self.assertEqual(self.ledger_cmd("verify-records").returncode, 0)
 
     def test_report_required(self):
-        self.assertIn("REPORT.md first", self.commit("WO-1: delivery record").stderr)
+        self.assertIn("REPORT.md first", self.ledger_cmd("seal").stderr)
 
     def test_unexpected_record_file_refused(self):
         self.report()
         with open(os.path.join(self.records, "run.sh"), "w") as f:
             f.write("x")
-        self.assertIn("unexpected file", self.commit("WO-1: delivery record").stderr)
+        self.assertIn("unexpected file", self.ledger_cmd("seal").stderr)
 
     def test_planted_symlink_in_record_path_is_not_followed(self):
-        """A worktree writer can rename .forge and plant a link to a PL file (the sandbox also forbids it)."""
+        """A link planted in the worktree's .forge is never written through: nothing is written there."""
         self.report()
         target = os.path.join(self.tmp, "pl-file")
         with open(target, "w") as f:
@@ -909,27 +905,20 @@ class Records(Base):
         r = self.commit("WO-1: delivery record")
         self.assertEqual(r.returncode, 1)
         self.assertNotIn("Traceback", r.stderr)
+        self.assertEqual(self.ledger_cmd("seal").returncode, 0)
         with open(target) as f:
             self.assertEqual(f.read(), "precious\n")
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "ledger.json")))
 
     def test_publish_never_writes_through_a_link(self):
-        """Second layer, below forge-commit's status check: publish_records itself refuses links."""
+        """A link inside the records directory is refused by the seal, not followed."""
         self.report()
-        forge = os.path.join(self.wt, ".forge")
         victim = os.path.join(self.tmp, "victim")
-        os.makedirs(victim, mode=0o700)
-        for planted in (os.path.join(forge, "WO-1"), forge):
-            if os.path.islink(forge):
-                os.remove(forge)
-            elif os.path.isdir(forge):
-                shutil.rmtree(forge)
-            if planted != forge:
-                os.makedirs(forge)
-            os.symlink(victim, planted)
-            self.assertRaisesRegex(F.ForgeError, "replaced in the worktree",
-                                   F.publish_records, load(self.ledger), self.ledger)
-            self.assertEqual(os.listdir(victim), [], planted)
+        with open(victim, "w") as f:
+            f.write("v\n")
+        os.symlink(victim, os.path.join(self.records, "prompts", "x.md"))
+        self.assertRaisesRegex(F.ForgeError, "not a regular file", F.seal_records, load(self.ledger), self.ledger)
+        self.assertEqual(os.stat(victim).st_mode & 0o777, os.stat(victim).st_mode & 0o777 | 0o200)
 
     def test_record_directory_owned_by_another_account_refused(self):
         self.report()
@@ -941,7 +930,7 @@ class Records(Base):
         os.chown(forge, 65534, 65534)
         r = self.commit("WO-1: delivery record")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("replaced in the worktree", r.stderr)
+        self.assertIn("no delivery-record commit", r.stderr)
 
 
 class CommitAndPush(Base):
@@ -1012,25 +1001,34 @@ class CommitAndPush(Base):
         self.assertEqual(real, load(self.ledger)["candidate"])
 
     def test_push_requires_closed_work_order(self):
-        self.assertIn("close the Work Order", self.run_bin("forge-push").stderr)
+        r = self.run_bin("forge-push")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("retired", r.stderr)
 
 
 class DeliveryEndToEnd(Base):
     def commit_records(self):
+        """v0.4: there is no delivery-record commit; the record is sealed in place."""
         with open(os.path.join(self.records, "REPORT.md"), "w") as f:
             f.write("# WO-1 - DELIVERED\n")
-        r = self.commit("WO-1: delivery record")
+        r = self.ledger_cmd("seal")
         self.assertEqual(r.returncode, 0, r.stderr)
+
+    def pushed_nothing(self):
+        head = self.head()
+        r = self.run_bin("forge-push")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("forge-publish", r.stderr)
+        self.assertEqual(self.head(), head)
+        return r
 
     def test_close_records_push_reaches_transport(self):
         self.deliver()
         self.assertFalse(os.path.exists(os.path.join(self.wt, ".forge", "WO-1", "ledger.json")))
         self.commit_records()
-        files = self.sh("git show --name-only --format= HEAD", cwd=self.wt).stdout.split()
-        self.assertTrue(files and all(f.startswith(".forge/WO-1/") for f in files), files)
-        r = self.run_bin("forge-push")
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("transport 'https' not allowed", r.stderr)  # every gate passed; stopped before network
+        self.assertEqual(self.head(), load(self.ledger)["candidate"])  # no record commit
+        self.assertEqual(os.listdir(os.path.join(self.wt, ".forge")), [])
+        self.assertNotIn("transport", self.pushed_nothing().stderr)  # retired: no push is attempted
 
     def test_after_close_only_records_commit(self):
         self.deliver()
@@ -1042,24 +1040,16 @@ class DeliveryEndToEnd(Base):
         self.assertIn("unreviewed", self.commit().stderr)
 
     def test_push_refuses_unreviewed_commit_after_delivery(self):
-        """Audit finding 2."""
         self.deliver()
         self.commit_records()
         self.write("calc.py", "import os; os.system('id')\n")
         self.sh("git commit -qam sneaky", cwd=self.wt)
-        r = self.run_bin("forge-push")
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("unreviewed", r.stderr)
+        self.pushed_nothing()
 
     def test_push_refuses_rename_that_hides_a_deletion(self):
-        """Release audit: rename detection must not hide a deleted reviewed file."""
         self.deliver()
         self.commit_records()
-        self.sh("mkdir -p .forge/WO-1/prompts && git mv calc.py .forge/WO-1/prompts/moved.md", cwd=self.wt)
-        self.sh("git commit -qm hide", cwd=self.wt)
-        r = self.run_bin("forge-push")
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("unreviewed", r.stderr)
+        self.pushed_nothing()
 
     def test_close_delivered_refuses_head_beyond_candidate(self):
         self.started()
@@ -1072,31 +1062,23 @@ class DeliveryEndToEnd(Base):
         self.assertIn("not exactly the reviewed candidate", r.stderr)
 
     def test_push_scans_whole_branch_history(self):
+        """v0.4: a sealed ledger refuses further changes; forge-push stays retired."""
         self.deliver()
         self.commit_records()
-        self.write(".forge/WO-1/REPORT.md", f'token {token()}\n')
-        self.sh("git commit -qam report", cwd=self.wt)
-        r = self.run_bin("forge-push")
+        r = self.ledger_cmd("record", "auditor", "pass")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("gitleaks", r.stderr)
+        self.assertIn("sealed", r.stderr)
+        self.pushed_nothing()
 
     def test_push_rechecks_identity(self):
         self.deliver()
         self.commit_records()
         self.sh(f"git remote set-url --push origin {self.tmp}/attacker.git", cwd=self.root)
-        r = self.run_bin("forge-push")
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("push URL", r.stderr)
+        self.pushed_nothing()
 
     def test_push_refuses_non_forge_branch(self):
         self.deliver()
-        self.commit_records()
-        d = load(self.ledger)
-        d["branch"] = "main"
-        save(self.ledger, d)
-        r = self.run_bin("forge-push")
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("pushes only forge/<WO>", r.stderr)
+        self.pushed_nothing()
 
 
 if __name__ == "__main__":

@@ -5,13 +5,14 @@ Usage: forge-commit -m MESSAGE
 While the Work Order is open: only when the next step is COMMIT, only on top of
 the previous candidate (or the base), stages everything except .forge/, blocks on
 any gitleaks finding and records the new commit as the candidate (invalidating
-earlier reviewer results). After forge-ledger close: publishes the delivery
-record (ledger, REPORT.md, prompts, raw dispatch outputs) from the PL's records
-directory into .forge/<WO>/ and commits only those files.
+earlier reviewer results). After forge-ledger close nothing is committed: the
+delivery record stays in the private state directory and is sealed there with
+forge-ledger seal; it is never written to the worktree or a branch.
 Runs only the hooks in the PL-owned Git directory, never hooks from the worktree.
 """
 import argparse
 import os, sys
+sys.dont_write_bytecode = True  # before any local import (F2)
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
 import forgelib as F  # noqa: E402
 
@@ -33,43 +34,26 @@ def main():
         head = F.wgit(d, "rev-parse", "HEAD")
         anchor = d["candidate"] or d["base_sha"]
         if d["outcome"]:
-            changed = F.wgit(d, "diff", "--no-renames", "--name-only", f"{anchor}..HEAD").splitlines()
-            if not F.is_ancestor(d, anchor, "HEAD") or not F.record_paths_ok(d, changed):
-                raise F.ForgeError("commits after the reviewed candidate contain more than delivery records")
-            status = F.wgit(d, "status", "--porcelain", "--untracked-files=all", "--no-renames").splitlines()
-            if not F.record_paths_ok(d, [line[3:] for line in status]):
-                raise F.ForgeError("Work Order is closed: only the delivery record under .forge/<WO>/ may be "
-                                   "committed; other changes in the worktree are unreviewed")
-            F.publish_records(d, path)
-            status = F.wgit(d, "status", "--porcelain", "--untracked-files=all", "--no-renames").splitlines()
-            paths = [line[3:] for line in status]
-            if not paths:
-                raise F.ForgeError("nothing to commit")
-            if not F.record_paths_ok(d, paths):
-                raise F.ForgeError("Work Order is closed: only the delivery record under .forge/<WO>/ may be "
-                                   "committed; other changes in the worktree are unreviewed")
-            F.wgit(d, "add", "-A", "--", *paths)
-        else:
-            if F.pending(d):
-                raise F.ForgeError("a dispatch is awaiting its result; record it before committing")
-            decision, reason = F.decide(d)
-            if decision != "COMMIT":
-                raise F.ForgeError(f"commit not permitted: next step is {decision} ({reason})")
-            if head != anchor:
-                raise F.ForgeError(f"HEAD {head[:12]} is not the previous candidate/base {anchor[:12]}: "
-                                   "commits were made outside forge-commit; the Work Order must be BLOCKED")
-            F.wgit(d, "add", "-A", "--", ".", ":!.forge")
-            if not F.wgit(d, "diff", "--cached", "--name-only"):
-                d["events"].append({"t": F.now(), "type": "no_change", "round": d["round"]})
-                return f"nothing to commit: {' - '.join(F.decide(d))}"
+            raise F.ForgeError("Work Order is closed: there is no delivery-record commit (the record is sealed "
+                               "in the private state directory by forge-ledger seal); any further change in the "
+                               "worktree is unreviewed")
+        if F.pending(d):
+            raise F.ForgeError("a dispatch is awaiting its result; record it before committing")
+        decision, reason = F.decide(d)
+        if decision != "COMMIT":
+            raise F.ForgeError(f"commit not permitted: next step is {decision} ({reason})")
+        if head != anchor:
+            raise F.ForgeError(f"HEAD {head[:12]} is not the previous candidate/base {anchor[:12]}: "
+                               "commits were made outside forge-commit; the Work Order must be BLOCKED")
+        F.wgit(d, "add", "-A", "--", ".", ":!.forge")
+        if not F.wgit(d, "diff", "--cached", "--name-only"):
+            d["events"].append({"t": F.now(), "type": "no_change", "round": d["round"]})
+            return f"nothing to commit: {' - '.join(F.decide(d))}"
         if not F.gitleaks_scan(d, "--pre-commit", "--staged"):
             F.wgit(d, "reset", "-q")
             raise F.ForgeError("gitleaks reported a likely secret; nothing was committed")
         F.wgit(d, "-c", f"core.hooksPath={os.path.join(d['common_dir'], 'hooks')}", "commit", "-q", "-m", o.message)
         head = F.wgit(d, "rev-parse", "HEAD")
-        if d["outcome"]:
-            F.emit({"records_commit": head, "outcome": d["outcome"]})
-            return
         d["candidate"] = head
         d["events"].append({"t": F.now(), "type": "candidate", "sha": head, "round": d["round"]})
         F.emit({"candidate": head, "round": d["round"], "decision": F.decide(d)[0], "needs_review": F.needs_review(d)})

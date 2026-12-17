@@ -4,15 +4,26 @@
   forge-ledger status | next
   forge-ledger record ROLE OUTCOME [--finding KEY[:blocking|advisory|rejected]]... [--note TEXT]
   forge-ledger close DELIVERED|ESCALATED|BLOCKED [--note TEXT]
+  forge-ledger seal             (after close and after REPORT.md is written)
+  forge-ledger verify-records   (read-only; exit 1 on any missing, extra or changed file)
+  forge-ledger bootstrap-receipt --out FILE   (closed, unsealed v0.3.0 record: detached receipt; the
+                                              record is only read, never sealed, re-closed or rewritten)
+  forge-ledger integrity --path CHECKOUT [--save FILE | --compare FILE]   (read-only; no ledger needed)
 
 Each dispatch is counted when the PL makes it, and each result must match exactly
 one forge-dispatch run (OUTCOME 'void' when a dispatch produced no result); a
 'pass' or 'completed' is accepted only if the specialist's own final message
 reported it. The 5th dispatch of any role is refused. A closed Work Order cannot
-be changed; forge-commit then publishes the ledger and records to the branch.
+be changed. Order: close (final ledger), write <records>/REPORT.md, then seal.
+The seal writes a detached SHA256SUMS and a receipt holding its digest; the
+sealed ledger is never rewritten. It detects change; it cannot prevent root.
+Closing compares the engine checkout with the snapshot forge-start took and
+records engine_integrity; a DIFF is never closed as DELIVERED.
 """
 import argparse
+import json
 import os, sys
+sys.dont_write_bytecode = True  # before any local import (F2)
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
 import forgelib as F  # noqa: E402
 
@@ -31,10 +42,31 @@ def main():
     c = sub.add_parser("close")
     c.add_argument("outcome", choices=("DELIVERED", "ESCALATED", "BLOCKED"))
     c.add_argument("--note", default="")
+    sub.add_parser("seal")
+    sub.add_parser("verify-records")
+    b = sub.add_parser("bootstrap-receipt")
+    b.add_argument("--out", required=True)
+    i = sub.add_parser("integrity")
+    i.add_argument("--path", required=True)
+    g = i.add_mutually_exclusive_group()
+    g.add_argument("--save")
+    g.add_argument("--compare")
     o = a.parse_args()
+    if o.cmd == "integrity":
+        return integrity(o)
     path = o.ledger or F.ledger_for_session(os.environ.get("CLAUDE_CODE_SESSION_ID", ""))
     if not path:
         raise F.ForgeError("no Work Order is bound to this session; run forge-start first")
+    if o.cmd == "verify-records":
+        F.emit(dict(F.verify_records(path), verified=True))
+        return 0
+    if o.cmd == "bootstrap-receipt":
+        F.emit(F.bootstrap_receipt(path, o.out))
+        return 0
+    if o.cmd == "seal":
+        with F.locked_ledger(path, write=False) as d:
+            F.emit(F.seal_records(d, path))
+        return 0
     with F.locked_ledger(path, write=o.cmd in ("record", "close")) as d:
         if o.cmd == "record":
             F.record(d, o.role, o.outcome.lower(), o.finding, o.note)
@@ -47,6 +79,16 @@ def main():
                     raise F.ForgeError(f"cannot close DELIVERED: {decision} - {reason}")
                 if not F.worktree_matches_candidate(d):
                     raise F.ForgeError("cannot close DELIVERED: the worktree is not exactly the reviewed candidate")
+            start, ev = d.get("engine_integrity_start"), {}
+            if isinstance(start, dict) and "head" in start:
+                diff = F.integrity_diff(start, F.engine_snapshot())
+                ev = {"engine_integrity": "DIFF" if diff else "MATCH", "engine_integrity_keys": diff}
+                if diff and o.outcome == "DELIVERED":  # never rebaselined, never DELIVERED
+                    raise F.ForgeError("cannot close DELIVERED: the engine checkout differs from the snapshot "
+                                       f"taken at forge-start ({', '.join(diff)}); close ESCALATED or BLOCKED")
+            else:
+                ev = {"engine_integrity": "UNAVAILABLE"}
+            d.update(ev)
             d["outcome"] = o.outcome
             d["events"].append({"t": F.now(), "type": "close", "outcome": o.outcome, "note": o.note})
         decision, reason = F.decide(d)
@@ -54,12 +96,35 @@ def main():
                 "counts": d["counts"], "remaining": {k: F.LIMIT - v for k, v in d["counts"].items()},
                 "pending": [e["role"] for e in F.pending(d)],
                 "needs_review": F.needs_review(d) if decision == "REVIEW" else [],
-                "decision": decision, "reason": reason, "outcome": d["outcome"], "records": d["records"]})
+                "decision": decision, "reason": reason, "outcome": d["outcome"], "records": d["records"],
+                "engine_integrity": d.get("engine_integrity")})
+    return 0
+
+
+def integrity(o):
+    snap = F.integrity_snapshot(o.path)
+    top = os.path.realpath(o.path)
+    if o.save:
+        dest = os.path.realpath(o.save)
+        if os.path.commonpath([dest, top]) == top:
+            raise F.ForgeError("the snapshot must be saved outside the checkout it describes")
+        if os.path.lexists(dest):
+            raise F.ForgeError(f"{dest} exists; a baseline is never overwritten")
+        with open(dest, "x") as f:
+            f.write(F._dump(snap))
+    elif o.compare:
+        with open(o.compare) as f:
+            diff = F.integrity_diff(json.load(f), snap)
+        F.emit({"integrity": "DIFF" if diff else "MATCH", "differing": diff})
+        return 1 if diff else 0
+    else:
+        F.emit(snap)
+    return 0
 
 
 if __name__ == "__main__":
     try:
-        main()
-    except F.ForgeError as e:
+        sys.exit(main())
+    except (F.ForgeError, OSError, ValueError) as e:
         print(f"forge-ledger: {e}", file=sys.stderr)
         sys.exit(1)
