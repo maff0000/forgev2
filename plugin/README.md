@@ -106,7 +106,7 @@ process with a fresh, empty HOME, started by `forge-dispatch` with fixed setting
 | `/tmp`, `/var/tmp`, canonical checkout, rest of the system | read only | read only |
 
 `tests/host/sandbox-boundary.sh` checks each row with real specialist runs, for the
-Engineer, Auditor and Tester: commands through a probe script that records only
+Engineer, Auditor, Tester and DevSecOps: commands through a probe script that records only
 reachable/blocked, file tools through attempted reads and writes whose effects
 are checked on disk. It also checks that a run stops when bubblewrap is unavailable.
 
@@ -168,14 +168,26 @@ checks are pattern-based; it is not a security boundary.
 | Property | Status |
 | --- | --- |
 | PL-tool gates (identity, ledger, dispatch, commit, push, secrets) | Tested: `tests/test_forgev2.py` |
-| Specialist sandbox (commands, file tools, fail-closed start) | Tested on the host: `tests/host/sandbox-boundary.sh` |
+| Specialist sandbox (commands, file tools, fail-closed start) for the Engineer, Auditor, Tester and DevSecOps | Tested on the host: `tests/host/sandbox-boundary.sh` (PASS, FAIL or NOT RUN per check) |
 | Delivery with sandboxed specialists under `forgev2-pl` | Live runs: `docs/evidence/FORGEV2-PLUGIN-BUILD-001.md` |
 | Access by external engineers | **Not assessed** |
 
 ## Tests
 
 ```sh
-python3 -m unittest discover -s tests -v   # identity, loop limits, dispatch, sandbox settings, guard, commit/push
+python3 -m unittest discover -s tests -v   # identity, loop limits, dispatch, sandbox settings, guard, commit/push,
+                                           # sandbox-boundary classification and ledger
 claude plugin validate plugin              # manifest and components
-sudo tests/host/sandbox-boundary.sh plugin # execution host: real sandboxed specialists (needs the PL login)
+tests/host/sandbox-boundary.sh plugin      # as root, execution host: real sandboxed specialists (needs the PL login)
 ```
+
+`tests/host/sandbox-boundary.sh` runs the Engineer, Auditor, Tester and DevSecOps
+in the real sandbox. The PL account defaults to root (`FORGE_ALLOW_ROOT=1`); for
+root the two sudo checks are NOT APPLICABLE and excluded from the counts. Each
+check ends as PASS, FAIL or NOT RUN: a probe result counts only when Claude
+Code's own tool events, a root-side process observer and the probe's result file
+agree, and an absence counts only when the attempt is corroborated. Exit 0 means
+all PASS, 1 any FAIL, 3 no FAIL but some NOT RUN, 2 a set-up or usage error. Each
+run is appended to `ledger.jsonl` in a root-owned 0700 evidence directory outside
+the repository (`FORGE_SBTEST_EVIDENCE`, default `/var/lib/forgev2-sbtest`), with
+its outputs kept in a per-run directory.
