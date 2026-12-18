@@ -14,8 +14,9 @@ and owns all Git operations. Each of the four specialists runs as a fresh, separ
 | `bin/forge-start` | Repository identity gate, `forge/<WO>` worktree and scratch directory, ledger |
 | `bin/forge-dispatch` | Counts a dispatch, runs the specialist in a sandboxed Claude process, keeps its output |
 | `bin/forge-ledger` | Records results, computes the next step, closes the WO |
-| `bin/forge-commit` | gitleaks-gated PL commit that sets the review candidate; publishes the record |
-| `bin/forge-push` | Re-verifies identity and pushes the WO branch (never forced) |
+| `bin/forge-commit` | gitleaks-gated PL commit that sets the review candidate; never commits a delivery record |
+| `bin/forge-push` | Retired: always exits 1 and points to `forge-publish` |
+| `bin/forge-publish` | Orchestrator only, dry run by default: source-only publication plan under the publication gate |
 | `hooks/guard.py` | Keeps the PL session on the procedure (no subagents, Git only via forge tools) |
 
 ## Install
@@ -44,9 +45,10 @@ Counts and results live in a ledger in the PL's private state directory
 `forge-start` resumes; counts never reset. Every result must match its own
 dispatch on the exact commit reviewed, a `pass` or `completed` must be what the
 specialist itself reported, and the ledger refuses any dispatch or commit the
-current decision does not allow. The delivery record committed to the branch
-(`.forge/<WO>/`) holds the ledger, the report, every prompt and every
-specialist's final message as captured by `forge-dispatch`.
+current decision does not allow. The delivery record (the ledger, the report,
+every prompt and every specialist's final message as captured by
+`forge-dispatch`) stays in the private state directory, is sealed there by
+`forge-ledger seal`, and is never written to the worktree or a branch.
 
 ## Work Order format
 
@@ -106,7 +108,7 @@ process with a fresh, empty HOME, started by `forge-dispatch` with fixed setting
 | `/tmp`, `/var/tmp`, canonical checkout, rest of the system | read only | read only |
 
 `tests/host/sandbox-boundary.sh` checks each row with real specialist runs, for the
-Engineer, Auditor and Tester: commands through a probe script that records only
+Engineer, Auditor, Tester and DevSecOps: commands through a probe script that records only
 reachable/blocked, file tools through attempted reads and writes whose effects
 are checked on disk. It also checks that a run stops when bubblewrap is unavailable.
 
@@ -131,9 +133,11 @@ sets: its proxy password (the proxy allows no hosts) and its session-inbox token
 - **Ledger:** results bound to dispatches and candidates; a `pass`/`completed`
   only if the specialist reported it; the 4-execution limit and escalations are
   binding; a closed Work Order cannot change.
-- **What gets pushed:** only `forge/<WO>`, never forced, and only the reviewed
-  candidate followed by delivery-record files. Commits made outside
-  `forge-commit` are refused.
+- **What gets pushed:** nothing by the PL (`forge-push` is retired). Publication
+  is the Orchestrator's `forge-publish` under a separate Product Owner gate:
+  source only, as new commits with exactly the approved trees, never forced, no
+  delivery record and no local history. Commits made outside `forge-commit` are
+  refused.
 - **Secrets:** gitleaks (approved build, checked by path, owner and SHA-256)
   scans each commit and the whole branch before push, using ForgeV2's own rules.
   Repository allowlists, `.gitleaksignore` and `gitleaks:allow` are not honoured.
@@ -149,7 +153,7 @@ sets: its proxy password (the proxy allows no hosts) and its session-inbox token
 
 **Guard hook (policy on the PL's own tool calls):** while a Work Order is open
 the PL cannot start in-process subagents or run `claude`/`bwrap` directly, makes
-Git writes only through `forge-commit`/`forge-push`, cannot edit the ledger, and
+Git writes only through `forge-commit`, cannot push or run `forge-publish`, cannot edit the ledger, and
 does not write into the shared worktree or follow links planted in it. Its shell
 checks are pattern-based; it is not a security boundary.
 
@@ -168,14 +172,50 @@ checks are pattern-based; it is not a security boundary.
 | Property | Status |
 | --- | --- |
 | PL-tool gates (identity, ledger, dispatch, commit, push, secrets) | Tested: `tests/test_forgev2.py` |
-| Specialist sandbox (commands, file tools, fail-closed start) | Tested on the host: `tests/host/sandbox-boundary.sh` |
+| Specialist sandbox (commands, file tools, fail-closed start) for the Engineer, Auditor, Tester and DevSecOps | Tested on the host: `tests/host/sandbox-boundary.sh` (PASS, FAIL or NOT RUN per check) |
 | Delivery with sandboxed specialists under `forgev2-pl` | Live runs: `docs/evidence/FORGEV2-PLUGIN-BUILD-001.md` |
 | Access by external engineers | **Not assessed** |
 
 ## Tests
 
 ```sh
-python3 -m unittest discover -s tests -v   # identity, loop limits, dispatch, sandbox settings, guard, commit/push
+python3 -m unittest discover -s tests -v   # identity, loop limits, dispatch, sandbox settings, guard, commit/push,
+                                           # sandbox-boundary classification and ledger
 claude plugin validate plugin              # manifest and components
-sudo tests/host/sandbox-boundary.sh plugin # execution host: real sandboxed specialists (needs the PL login)
+tests/host/sandbox-boundary.sh plugin      # as root, execution host: real sandboxed specialists (needs the PL login)
 ```
+
+`tests/host/sandbox-boundary.sh` runs the Engineer, Auditor, Tester and DevSecOps
+in the real sandbox. The PL account defaults to root (`FORGE_ALLOW_ROOT=1`); for
+root the two sudo checks are NOT APPLICABLE and excluded from the counts. Each
+check ends as PASS, FAIL or NOT RUN: a probe result counts only when Claude
+Code's own tool events, a root-side process observer and the probe's result file
+agree, and an absence counts only when the attempt is corroborated. Exit 0 means
+all PASS, 1 any FAIL, 3 no FAIL but some NOT RUN, 2 a set-up or usage error. Each
+run is appended to `ledger.jsonl` in a root-owned 0700 evidence directory outside
+the repository (`FORGE_SBTEST_EVIDENCE`, default `/var/lib/forgev2-sbtest`), with
+its outputs kept in a per-run directory.
+
+## v0.4.0: records, publication, bytecode, configuration, Git inspection
+
+- Delivery records are restricted: sealed in place in the private state directory
+  (`forge-ledger seal`, `verify-records`), never committed or pushed. The seal detects
+  change; it does not stop root. There is no delivery-record commit and no PL push.
+- Publication is `forge-publish`, run by the Orchestrator under a separate Product
+  Owner gate; `PUSH: no` is the default for root-profile Work Orders until then.
+  The plan is bound to a restricted approval file (`--approval`: authority, repo,
+  base, branch, author, date, record digest, and each step's source, tree and diff
+  hash; for `--push` also the exact planned commits). A push runs only the trusted
+  hooks of the PL-owned Git directory; hooks are never bypassed.
+- A record closed by the v0.3.0 engine has no seal. `forge-ledger bootstrap-receipt
+  --out FILE` writes a detached, restricted receipt for it without rewriting,
+  re-closing or sealing the historical record, and `forge-publish
+  --bootstrap-receipt FILE` then supports a dry run only: it reports the recorded
+  outcome as it is, never as a v0.4 DELIVERED record, and refuses `--push`.
+- Engine entrypoints never write bytecode (`-I -B` hook, `sys.dont_write_bytecode`).
+- Specialists still share the account's Claude configuration. Writes are measured
+  per dispatch (metadata only, `shared_config_delta`); this does not resolve
+  shared-configuration isolation.
+- Engine Git calls set `GIT_OPTIONAL_LOCKS=0`; inspect protected checkouts with
+  `git --no-optional-locks` and `forge-ledger integrity`. Instruction and detection,
+  not enforcement against a root process.

@@ -47,7 +47,7 @@ Start one fresh PL process per Work Order as `forgev2-pl`, and never resume or
 reuse a session:
 
 ```sh
-sudo -u forgev2-pl -H sh -c 'cd && exec env DISABLE_AUTOUPDATER=1 \
+sudo -u forgev2-pl -H sh -c 'cd && exec env DISABLE_AUTOUPDATER=1 GIT_OPTIONAL_LOCKS=0 \
   BASH_DEFAULT_TIMEOUT_MS=2400000 BASH_MAX_TIMEOUT_MS=2400000 \
   /usr/local/bin/claude -p \
   --plugin-dir /srv/forgev2/plugin \
@@ -83,11 +83,10 @@ Parse it and validate it before acting:
 2. `type == "result"`, `subtype == "success"` and `is_error == false`.
 3. The first line of the `result` string matches exactly
    `# <WO> - (DELIVERED|ESCALATED|BLOCKED)`, and `<WO>` is the Work Order you sent.
-4. If the WO reached the worktree stage, the ledger copy committed with the
-   delivery record, `<worktrees>/<WO>/.forge/<WO>/ledger.json`, has `"outcome"`
-   equal to that status. (The authoritative ledger is in the PL account's private
-   state directory.) A `BLOCKED` result at the identity gate or at intake has no
-   ledger.
+4. If the WO reached the worktree stage, the sealed ledger in the PL's private
+   state directory (`forge-ledger verify-records`) has `"outcome"` equal to that
+   status. The ledger is never committed to the branch. A `BLOCKED` result at the
+   identity gate or at intake has no ledger.
 
 If any check fails, treat the run as **BLOCKED (malformed PL result)**. Keep
 stdout and stderr, and do not retry automatically. `session_id` and
@@ -117,3 +116,51 @@ Paste this into the Orchestrator's role or skill file:
 > `ESCALATED` - read the open findings; either issue a new, narrower WO or ask Matt.
 > `BLOCKED` - fix the named precondition if it is within your authority, otherwise ask Matt.
 > Do not edit ForgeV2's ledger or branches yourself.
+
+## Records, publication and protected checkouts (v0.4.0)
+
+- **Launch environment.** Start the PL with `GIT_OPTIONAL_LOCKS=0` in its environment.
+- **Records are restricted.** The PL closes the ledger, writes the report and runs
+  `forge-ledger seal`. The record stays in the private state directory and is never
+  committed or pushed. `forge-ledger verify-records` is read-only. The seal is
+  tamper-evident, not tamper-proof: root can still write the files.
+- **Publication is a separate Product Owner gate.** Only the Orchestrator runs
+  `forge-publish`, never the PL (the guard denies it). It publishes source only: new
+  commits with exactly the approved trees on the exact current tip of the remote
+  default branch, bound to the sealed record's digest, the reviewed candidate and the
+  named review authority, all transcribed in a restricted approval file
+  (`--approval`) that every requested and planned value must equal. The default is a dry run that writes no ref and pushes
+  nothing. `--push` needs the exact planned SHAs approved separately (`--approved-sha` and
+  the approval file's `commits`), repeats every check, runs only the trusted hooks of
+  the PL-owned Git directory (no hook bypass), never forces and never targets a
+  protected branch. For a record closed by the v0.3.0 engine (no seal),
+  `forge-ledger bootstrap-receipt --out FILE` writes a detached restricted receipt
+  without rewriting the historical record, and `forge-publish --bootstrap-receipt
+  FILE` is a dry run only: the recorded outcome is reported as it is, never as a
+  v0.4 DELIVERED record, and `--push` is refused. Its scans do not prove
+  the absence of unknown secrets. `PUSH: no` stays the default until that gate.
+- **Operational limits of publication and integrity checks.** These are conditions of
+  use, not guarantees:
+  - The PL-never-publishes control (the guard's denial and `forge-publish`'s session
+    check) is procedural, not a security boundary: a PL that deliberately evades it is
+    not stopped. Publication is for a single trusted operator.
+  - The approval file is operator-transcribed, not authenticated. It proves the plan
+    equals what the operator transcribed, not that the approval is genuine.
+  - Integrity snapshots run Git in the inspected checkout, which honours that
+    checkout's configuration. Use them only on trusted canonical checkouts whose
+    effective configuration has been verified independently to have no executable
+    `core.fsmonitor` setting, never on arbitrary or untrusted repositories.
+  - The run-time identifier scan skips identifiers shorter than 4 characters. Before
+    publication, scan manually for the actual known short identifiers.
+  - The new-branch check (`ls-remote`, then a non-force push) is not atomic. Require an
+    exclusive authorised Git writer for the new branch and a fresh remote check
+    immediately before `--push`.
+- **Protected checkouts.** Inspect the engine and canonical checkouts only with
+  `git --no-optional-locks`. Use `forge-ledger integrity --path P --save FILE`
+  (outside P) before launch and `--compare FILE` afterwards. forge-start snapshots
+  the engine checkout and closing records `engine_integrity: MATCH|DIFF`; a DIFF is
+  never rebaselined and never DELIVERED. This is instruction and detection, not
+  enforcement against a root process.
+- **Shared Claude configuration.** Specialists still use the shared account
+  configuration. forge-dispatch only measures it (`shared_config_delta`, metadata
+  only). Isolation is not provided and remains an open release blocker.

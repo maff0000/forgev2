@@ -80,6 +80,7 @@ def _env(extra=None):
     env = {k: v for k, v in os.environ.items()
            if k not in _GIT_ENV_DROP and not k.startswith(("GITLEAKS_", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"))}
     env.update(extra or {})
+    env["GIT_OPTIONAL_LOCKS"] = "0"  # after the merge: no caller can turn optional locks back on
     return env
 
 
@@ -223,13 +224,6 @@ def dispatch_dir(ledger):
 RECORD_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 
 
-def record_paths_ok(d, paths):
-    """Only the delivery record files may follow the reviewed candidate."""
-    ok = re.compile(rf"^\.forge/{re.escape(d['wo'])}/(ledger\.json|REPORT\.md|prompts/[A-Za-z0-9._-]+\.md"
-                    r"|dispatch/[0-9]+-[a-z]+\.json)$")
-    return all(ok.match(p) for p in paths)
-
-
 def _pl_dir_at(parent_fd, name):
     """Open (creating if absent) a PL-owned directory without following symlinks."""
     try:
@@ -249,54 +243,270 @@ def _pl_dir_at(parent_fd, name):
     return fd
 
 
-def publish_records(d, ledger):
-    """Copy the ledger, REPORT.md, prompts and raw dispatch outputs into <worktree>/.forge/<WO>/.
+# --- sealed delivery record ------------------------------------------------
+# The record stays in the private state directory and is never written to a worktree.
+# Order: forge-ledger close (final ledger bytes), REPORT.md, then forge-ledger seal.
+# The manifest (SHA256SUMS) is detached from the ledger and its digest is anchored in a
+# separate receipt; the sealed ledger is never rewritten. The seal detects change; it
+# does not prevent it (root can write 0400 files).
 
-    The Engineer writes the worktree, so every path component is opened without
-    following symlinks and must be a plain directory, and every file is created
-    fresh. Returns the published paths relative to the worktree."""
-    rec = d["records"]
+SEAL_MANIFEST = "SHA256SUMS"
+SEAL_EXCLUDED = ("ledger.json.lock",)  # transient lock beside the ledger, never part of the record
+
+
+def seal_receipt_path(ledger):
+    wo_dir = os.path.dirname(ledger)
+    key_dir = os.path.dirname(wo_dir)
+    return os.path.join(os.path.dirname(os.path.dirname(key_dir)), "seals", os.path.basename(key_dir),
+                        os.path.basename(wo_dir) + ".json")
+
+
+def _regular(path, what):
+    st = os.lstat(path)
+    if not stat.S_ISREG(st.st_mode):
+        raise ForgeError(f"{what} is not a regular file (links and special files are refused): {path}")
+    return path
+
+
+def record_files(d, ledger):
+    """The exact record file set: {name: path}. Nothing is followed through a link."""
+    rec, files = d["records"], {"ledger.json": _regular(ledger, "ledger")}
+    for name in sorted(os.listdir(os.path.dirname(ledger))):
+        if name in SEAL_EXCLUDED or name in ("ledger.json", "dispatch"):
+            continue
+        raise ForgeError(f"unexpected file beside the ledger: {name}")
+    disp = dispatch_dir(ledger)
+    if os.path.islink(disp):
+        raise ForgeError(f"{disp} is a link")
+    for name in sorted(os.listdir(disp)) if os.path.isdir(disp) else []:
+        if not re.match(r"^[0-9]+-[a-z]+\.json$", name):
+            raise ForgeError(f"unexpected file in the dispatch directory: {name}")
+        files["dispatch/" + name] = _regular(os.path.join(disp, name), "dispatch output")
+    if os.path.islink(rec) or not os.path.isdir(rec):
+        raise ForgeError(f"records directory {rec} is missing or a link")
+    for name in sorted(os.listdir(rec)):
+        p = os.path.join(rec, name)
+        if name == SEAL_MANIFEST:
+            continue
+        if name == "prompts" and os.path.isdir(p) and not os.path.islink(p):
+            for q in sorted(os.listdir(p)):
+                if not RECORD_NAME.match(q) or not q.endswith(".md"):
+                    raise ForgeError(f"unexpected file in the records directory: {os.path.join(p, q)}")
+                files["prompts/" + q] = _regular(os.path.join(p, q), "prompt")
+        elif name == "REPORT.md":
+            files[name] = _regular(p, "report")
+        else:
+            raise ForgeError(f"unexpected file in the records directory: {p} "
+                             "(only REPORT.md and prompts/*.md belong to the record)")
+    return files
+
+
+def _manifest_text(files):
+    return "".join(f"{_sha256_file(files[n])}  {n}\n" for n in sorted(files))
+
+
+def seal_records(d, ledger):
+    """Seal the closed record in place. Returns the receipt. The receipt is written last, so
+    an interrupted seal leaves no receipt and verification (and publication) fail."""
+    if not d.get("outcome"):
+        raise ForgeError("close the Work Order before sealing its record")
+    rec, receipt = d["records"], seal_receipt_path(ledger)
+    if os.path.lexists(receipt) or os.path.lexists(os.path.join(rec, SEAL_MANIFEST)):
+        raise ForgeError("the record is already sealed, or a seal was interrupted; it is never re-sealed: "
+                         "run forge-ledger verify-records")
     if not os.path.isfile(os.path.join(rec, "REPORT.md")):
         raise ForgeError(f"write the delivery report to {rec}/REPORT.md first")
-    files = {"ledger.json": _dump(d).encode()}
-    for sub, pattern in (("", r"^REPORT\.md$"), ("prompts", r"\.md$")):
-        src = os.path.join(rec, sub)
-        for name in sorted(os.listdir(src)) if os.path.isdir(src) else []:
-            p = os.path.join(src, name)
-            if os.path.isdir(p) and not sub and name == "prompts":
-                continue
-            if not RECORD_NAME.match(name) or not re.search(pattern, name) or not os.path.isfile(p) \
-                    or os.path.islink(p):
-                raise ForgeError(f"unexpected file in the records directory: {p} "
-                                 "(only REPORT.md and prompts/*.md are published)")
-            with open(p, "rb") as f:
-                files[os.path.join(sub, name)] = f.read()
-    disp = dispatch_dir(ledger)
-    for name in sorted(os.listdir(disp)) if os.path.isdir(disp) else []:
-        with open(os.path.join(disp, name), "rb") as f:
-            files[os.path.join("dispatch", name)] = f.read()
-    fds = [os.open(d["worktree"], os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)]
+    files = record_files(d, ledger)
+    text = _manifest_text(files)
+    _atomic_write(os.path.join(rec, SEAL_MANIFEST), text)
+    for p in list(files.values()) + [os.path.join(rec, SEAL_MANIFEST)]:
+        os.chmod(p, 0o400)
+    for p in (os.path.join(rec, "prompts"), dispatch_dir(ledger), rec):
+        if os.path.isdir(p):
+            os.chmod(p, 0o500)
+    if _manifest_text(files) != text:
+        raise ForgeError("the record changed while it was being sealed; the seal is incomplete")
+    out = {"wo": d["wo"], "outcome": d["outcome"], "candidate": d["candidate"], "sealed": now(),
+           "files": len(files), "records_sha256": hashlib.sha256(text.encode()).hexdigest()}
+    _private_dir(os.path.dirname(os.path.dirname(receipt)))
+    _private_dir(os.path.dirname(receipt))
+    _atomic_write(receipt, _dump(out))
+    os.chmod(receipt, 0o400)
+    return out
+
+
+def verify_records(ledger):
+    """Read-only check of a sealed record; writes nothing. Returns the receipt or raises."""
+    with open(_regular(ledger, "ledger")) as f:
+        d = json.load(f)
+    receipt = seal_receipt_path(ledger)
     try:
-        for name in (".forge", d["wo"]):
-            fds.append(_pl_dir_at(fds[-1], name))
-        subdirs = {}
-        for rel, data in files.items():
-            sub, name = os.path.split(rel)
-            if sub and sub not in subdirs:
-                subdirs[sub] = _pl_dir_at(fds[-1], sub)
-            fd = subdirs[sub] if sub else fds[-1]
+        with open(_regular(receipt, "seal receipt")) as f:
+            out = json.load(f)
+        with open(_regular(os.path.join(d["records"], SEAL_MANIFEST), "seal manifest"), "rb") as f:
+            text = f.read()
+    except (OSError, ValueError) as e:
+        raise ForgeError(f"the record is not sealed, or its seal is incomplete: {e}")
+    if hashlib.sha256(text).hexdigest() != out.get("records_sha256"):
+        raise ForgeError("seal mismatch: SHA256SUMS does not match the receipt digest")
+    want = dict(reversed(line.split("  ", 1)) for line in text.decode().splitlines())
+    files = record_files(d, ledger)
+    have = {n: _sha256_file(p) for n, p in files.items()}
+    problems = [f"missing {n}" for n in sorted(set(want) - set(have))] + \
+        [f"extra {n}" for n in sorted(set(have) - set(want))] + \
+        [f"changed {n}" for n in sorted(set(want) & set(have)) if want[n] != have[n]]
+    if problems:
+        raise ForgeError("seal mismatch: " + "; ".join(problems))
+    if (out.get("wo"), out.get("outcome"), out.get("candidate")) != (d["wo"], d["outcome"], d["candidate"]):
+        raise ForgeError("seal mismatch: the receipt does not describe this ledger")
+    return out
+
+
+# --- bootstrap from a pre-seal (v0.3.0) closed record ---------------------------
+# A record closed by the v0.3.0 engine has no seal. Its files are described by a detached,
+# restricted receipt written outside the record. The historical ledger and record are only
+# read: nothing is rewritten, re-moded or re-closed, and the receipt never claims a v0.4
+# seal or a DELIVERED outcome the ledger does not hold. It supports a publication dry run only.
+
+BOOTSTRAP_KIND = "bootstrap-unsealed-record"
+
+
+def _restricted_file(path, what):
+    st = os.lstat(_regular(path, what))
+    if st.st_uid != os.geteuid() or st.st_mode & 0o077:
+        raise ForgeError(f"{what} must be owned by this account and closed to group and others: {path}")
+    return path
+
+
+def bootstrap_receipt(ledger, out):
+    """Write a detached receipt for a closed, unsealed record. Reads the record; writes only `out`."""
+    ledger, out = os.path.realpath(ledger), os.path.realpath(out)
+    with locked_ledger(ledger, write=False) as d:
+        pass
+    if not d.get("outcome"):
+        raise ForgeError("the Work Order is not closed; only a closed record gets a bootstrap receipt")
+    if os.path.lexists(seal_receipt_path(ledger)) or os.path.lexists(os.path.join(d["records"], SEAL_MANIFEST)):
+        raise ForgeError("this record is sealed; use its seal, not a bootstrap receipt")
+    for inside in (os.path.dirname(ledger), os.path.realpath(d["records"]), os.path.realpath(d["root"]),
+                   os.path.realpath(d["worktree"])):
+        if os.path.commonpath([out, inside]) == inside:
+            raise ForgeError("the receipt must be written outside the record, the checkout and the worktree")
+    text = _manifest_text(record_files(d, ledger))
+    body = {"kind": BOOTSTRAP_KIND, "wo": d["wo"], "repo": d["repo"], "outcome": d["outcome"],
+            "candidate": d["candidate"], "created": now(), "manifest": text,
+            "records_sha256": hashlib.sha256(text.encode()).hexdigest()}
+    fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o400)  # never overwritten
+    with os.fdopen(fd, "w") as f:
+        f.write(_dump(body))
+    return {k: v for k, v in body.items() if k != "manifest"}
+
+
+def verify_bootstrap(ledger, receipt):
+    """Read-only: the unsealed record still equals its detached receipt. Returns the receipt."""
+    try:
+        with open(_restricted_file(receipt, "bootstrap receipt")) as f:
+            out = json.load(f)
+    except (OSError, ValueError) as e:
+        raise ForgeError(f"the bootstrap receipt cannot be read: {e}")
+    with locked_ledger(ledger, write=False) as d:
+        pass
+    if not isinstance(out, dict) or out.get("kind") != BOOTSTRAP_KIND:
+        raise ForgeError("not a bootstrap receipt")
+    text = out.get("manifest")
+    if not isinstance(text, str) or hashlib.sha256(text.encode()).hexdigest() != out.get("records_sha256"):
+        raise ForgeError("bootstrap receipt mismatch: its manifest does not match its digest")
+    if _manifest_text(record_files(d, ledger)) != text:
+        raise ForgeError("bootstrap receipt mismatch: the record changed after the receipt was written")
+    if (out.get("wo"), out.get("repo"), out.get("outcome"), out.get("candidate")) != \
+            (d["wo"], d["repo"], d["outcome"], d["candidate"]):
+        raise ForgeError("bootstrap receipt mismatch: the receipt does not describe this ledger")
+    return out
+
+
+# --- protected checkout integrity (read-only) --------------------------------
+
+def integrity_snapshot(path):
+    """Describe a checkout without writing it. Detection only: nothing here stops a root
+    process from changing the checkout. Linked worktrees are refused explicitly."""
+    path = os.path.realpath(path)
+    r = git_run("rev-parse", "--absolute-git-dir", "--git-common-dir", "--show-toplevel", cwd=path)
+    if r.returncode != 0:
+        raise ForgeError(f"not a Git checkout: {path}")
+    gd, common, top = r.stdout.splitlines()
+    gd, common = os.path.realpath(gd), os.path.realpath(os.path.join(path, common))
+    if os.path.realpath(top) != path:
+        raise ForgeError(f"{path} is not the top level of its checkout")
+    if gd != common or gd != os.path.join(path, ".git"):
+        raise ForgeError(f"{path} is a linked worktree or has a separate Git directory; "
+                         "snapshot the main checkout instead")
+    snap = {"head": git("rev-parse", "HEAD", cwd=path, check=False),
+            "status": git_run("--no-optional-locks", "status", "--porcelain=v1", "--ignored", cwd=path).stdout,
+            "refs": git("for-each-ref", "--format=%(refname) %(objectname)", cwd=path, check=False),
+            "git_mtime_ns": os.lstat(gd).st_mtime_ns}
+    for name in ("HEAD", "index", "config", "packed-refs"):
+        p = os.path.join(gd, name)
+        snap["sha256_" + name] = _sha256_file(p) if os.path.isfile(p) else None
+    hooks = os.path.join(gd, "hooks")
+    snap["hooks"] = sorted(os.listdir(hooks)) if os.path.isdir(hooks) else []
+    caches = []
+    for base, dirs, _ in os.walk(path):
+        if ".git" in dirs and base == path:
+            dirs.remove(".git")
+        caches += [os.path.relpath(os.path.join(base, x), path) for x in dirs if x == "__pycache__"]
+    snap["pycache"] = sorted(caches)
+    return snap
+
+
+def integrity_diff(a, b):
+    return sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
+
+
+def engine_checkout():
+    return os.path.dirname(PLUGIN_ROOT)
+
+
+def engine_snapshot():
+    try:
+        return integrity_snapshot(engine_checkout())
+    except (ForgeError, OSError, ValueError) as e:
+        return {"unavailable": str(e)[:200]}
+
+
+# --- shared Claude configuration: measurement only (C-measure) --------------
+# Metadata only: no file is opened, no link is followed, no content or hash is taken.
+# This measures writes to the shared configuration; it does not isolate specialists from it.
+
+def config_manifest(root=None):
+    root, out = root or claude_config_dir(), {}
+    if os.path.islink(root) or not os.path.isdir(root):
+        return out
+    for base, dirs, names in os.walk(root, followlinks=False):
+        for n in dirs + names:
+            p = os.path.join(base, n)
             try:
-                os.unlink(name, dir_fd=fd)
-            except FileNotFoundError:
-                pass
-            out = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=fd)
-            with os.fdopen(out, "wb") as f:
-                f.write(data)
-        fds.extend(subdirs.values())
-    finally:
-        for fd in fds:
-            os.close(fd)
-    return [f".forge/{d['wo']}/{rel}" for rel in files]
+                st = os.lstat(p)
+            except OSError:
+                continue
+            kind = "link" if stat.S_ISLNK(st.st_mode) else "dir" if stat.S_ISDIR(st.st_mode) \
+                else "file" if stat.S_ISREG(st.st_mode) else "other"
+            out[os.path.relpath(p, root)] = {"type": kind, "size": st.st_size, "mtime_ns": st.st_mtime_ns}
+    return out
+
+
+def config_delta(before, after, session_id=None):
+    """Entries that differ. Only an entry whose name contains the specialist's own session
+    identifier is attributed; everything else, top-level files included, is observed only."""
+    own = session_id if isinstance(session_id, str) and SESSION_RE.match(session_id) else None
+    out = []
+    for name in sorted(set(before) | set(after)):
+        if before.get(name) == after.get(name):
+            continue
+        change = "added" if name not in before else "removed" if name not in after else "changed"
+        mine = bool(own and own in name)
+        out.append({"name": name, "change": change, "before": before.get(name), "after": after.get(name),
+                    "specialist_attributable": mine,
+                    "attribution": "own-session-identifier" if mine else "observed/unattributed"})
+    return out
 
 
 # --- worktree preparation -------------------------------------------------
@@ -412,7 +622,13 @@ def _dump(data):
 
 @contextmanager
 def locked_ledger(path, write=True):
-    lock = os.open(path + ".lock", os.O_RDWR | os.O_CREAT, 0o600)
+    if write and os.path.lexists(seal_receipt_path(path)):
+        raise ForgeError("the delivery record is sealed; the ledger can no longer be changed")
+    try:  # a read never creates the lock file or anything else
+        lock = os.open(path + ".lock", os.O_RDWR | os.O_CREAT, 0o600) if write \
+            else os.open(path + ".lock", os.O_RDONLY)
+    except FileNotFoundError:
+        lock = os.open(os.path.dirname(path), os.O_RDONLY)
     try:
         fcntl.flock(lock, fcntl.LOCK_EX)
         try:
@@ -694,7 +910,7 @@ def gitleaks_bin():
     raise ForgeError("gitleaks is not installed at an approved path; refusing to commit or push unscanned changes")
 
 
-def gitleaks_scan(d, *mode):
+def gitleaks_scan(d, *mode, env=None):
     """Scan with ForgeV2's own configuration. Repository allowlists, .gitleaksignore files and
     inline gitleaks:allow comments are not honoured: the scanned source is an empty directory and
     Git is pointed at the Work Order explicitly."""
@@ -702,7 +918,8 @@ def gitleaks_scan(d, *mode):
     with tempfile.TemporaryDirectory(prefix="forgev2-scan-") as empty:
         r = subprocess.run([exe, "git", "--no-banner", "--redact", "--ignore-gitleaks-allow",
                             "--config", os.path.join(LIB, "gitleaks.toml"), "--gitleaks-ignore-path", empty,
-                            *mode, empty], capture_output=True, text=True, env=_env(wt_env(d)), cwd=empty)
+                            *mode, empty], capture_output=True, text=True,
+                           env=_env(env if env is not None else wt_env(d)), cwd=empty)
     if r.returncode != 0:
         sys.stderr.write(r.stdout + r.stderr)
         return False

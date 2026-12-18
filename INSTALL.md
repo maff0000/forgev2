@@ -10,7 +10,7 @@ ForgeV2 is **AI-first**. This is a task list for Claude, **not** a self-installe
 claude plugin validate <checkout>/plugin            # must pass
 # Launch PL with --plugin-dir <root-owned checkout>/plugin (never a user-scope, PL-writable copy)
 python3 -m unittest discover -s <checkout>/tests    # plugin self-tests
-sudo <checkout>/tests/host/os-boundary.sh <checkout>/plugin   # execution host only
+<checkout>/tests/host/sandbox-boundary.sh <checkout>/plugin   # as root; execution host only
 ```
 
 Prerequisites on the execution host: the one-time host set-up below, `git`, `python3`, gitleaks installed root-owned at `/usr/local/bin/gitleaks` from the official release after checking the archive against the release-published SHA-256 (v8.30.1 linux x64: archive `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb`, binary `88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509`; the plugin refuses any other build unless its SHA-256 is listed in `FORGE_GITLEAKS_SHA256`), and push access for the PL account to the target repository.
@@ -35,7 +35,7 @@ sudo -u forgev2-pl -H git config --global user.email "<email>"
 sudo -u forgev2-pl -H sh -c 'cd && DISABLE_AUTOUPDATER=1 /usr/local/bin/claude auth login'
 ```
 
-Verify with `sudo <checkout>/tests/host/sandbox-boundary.sh <checkout>/plugin`.
+Verify, as root, with `<checkout>/tests/host/sandbox-boundary.sh <checkout>/plugin`.
 
 ### Development host (FV2-D024)
 
@@ -75,3 +75,10 @@ checkout or use a temp directory to get past this gate.
 ## Stop only for material reasons
 
 Ask Matt for **one consolidated approval** when new privileged host changes, credentials, or materially destructive operations are required. Stop on unknown host identity, missing software, failed isolation tests, or an unsatisfied security-critical prerequisite. Otherwise proceed autonomously with recoverable corrections. Do not change ForgeV1, protected engine/application roots, or engineer on unrelated projects without explicit authority.
+
+## v0.4.0 notes
+
+- Records are sealed in the private state directory and never pushed; publication is `forge-publish` under a separate Product Owner gate (`forge-push` is retired).
+- The hook runs `/usr/bin/python3 -I -B`; no engine entrypoint writes bytecode.
+- Start the PL with `GIT_OPTIONAL_LOCKS=0` and inspect the installed engine only with `git --no-optional-locks` (detection, not enforcement against root).
+- Specialists use the shared Claude configuration; writes are measured, not isolated.

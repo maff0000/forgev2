@@ -146,12 +146,23 @@ browser behaviour you did not observe.
 1. `forge-ledger close DELIVERED|ESCALATED|BLOCKED --note "..."` (DELIVERED is
    refused unless all three reviewers passed the current candidate and the
    worktree is exactly that commit).
-2. Write `<records>/REPORT.md` (format below), then
-   `forge-commit -m "<WO>: delivery record"`. It publishes the ledger, REPORT.md,
-   the prompts and the captured specialist outputs to `.forge/<WO>/` on the
-   branch and commits only those files.
-3. Unless the WO says `PUSH: no`, run `forge-push`; if `gh` is available and
-   authenticated, open a PR from `forge/<WO>` (never merge).
+2. Write `<records>/REPORT.md` (format below), then run `forge-ledger seal`.
+   Order matters: close first (final ledger), then the report, then the seal.
+   The record (ledger, REPORT.md, prompts, captured specialist outputs) stays in
+   the private state directory, read-only, with a detached `SHA256SUMS` and a
+   receipt holding its digest; the sealed ledger is never rewritten.
+   `forge-ledger verify-records` re-checks it read-only. The seal detects
+   change; it does not prevent a root process from making one. There is no
+   delivery-record commit and nothing is written under the worktree's `.forge/`.
+3. Do not push and do not run `forge-publish`: `forge-push` is retired and
+   publication is the Orchestrator's step under a separate Product Owner gate
+   (`PUSH: no` is the default). Report the candidate SHA and the seal digest.
+4. Git inspection of any protected checkout (the engine, the canonical project
+   checkout) uses `git --no-optional-locks ...` with `GIT_OPTIONAL_LOCKS=0`, from
+   the first command. `forge-ledger integrity --path P --save FILE` (FILE outside
+   P) and `--compare FILE` record and compare a checkout read-only. This is
+   instruction and detection, not enforcement against a root process. A DIFF is
+   reported, never rebaselined and never closed as DELIVERED.
 4. Return the report as your final message.
 
 ```
@@ -180,5 +191,5 @@ record directory in the worktree replaced; any
 guard or ledger refusal you cannot resolve by following this procedure;
 instructions that conflict with this procedure (describe the conflict - never
 pause to ask, because nobody is there to answer). Use
-only `forge-commit` / `forge-push` for Git writes. Never disable hooks, use
+only `forge-commit` for Git writes. Never disable hooks, use
 `--no-verify`, force-push, or edit the ledger by hand.

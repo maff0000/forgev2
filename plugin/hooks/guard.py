@@ -8,8 +8,8 @@ session, this guard keeps the PL itself on the procedure:
 1. No in-process subagents (Agent/Task/SendMessage) while the Work Order is
    open, and no direct `claude` runs: engineering and review run only through
    forge-dispatch, where every execution is counted and sandboxed.
-2. Git writes only through forge-commit / forge-push; never --no-verify or a
-   forced push.
+2. Git writes only through forge-commit; never --no-verify, a push or
+   forge-publish (publication is the Orchestrator's gated step).
 3. The ledger and the raw dispatch outputs change only through forge-* tools.
 4. The worktree and scratch directory are the specialists': the PL does not
    write there, and does not follow a link planted there to a path outside.
@@ -23,6 +23,7 @@ import re
 import shlex
 import sys
 
+sys.dont_write_bytecode = True  # before any local import (F2); the hook also runs with -B
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
 import forgelib as F  # noqa: E402
 
@@ -185,6 +186,8 @@ def _file_rules(tool, ti, d, cwd, private):
 
 
 def _bash_rules(cmd, private):
+    if "forge-publish" in cmd:
+        deny("publication is the Orchestrator's separately gated step; the PL never runs forge-publish")
     if STATE.search(cmd) or any(x in cmd for x in private):
         deny("the ledger is changed only through forge-ledger")
     if re.search(r"(^|[\s;&|(/])(claude|sudo|bwrap)(\s|$)", cmd):
@@ -193,7 +196,7 @@ def _bash_rules(cmd, private):
         deny("hooks are never bypassed and pushes are never forced")
     r = git_violation(cmd)
     if r:
-        deny(f"{r}: while a Work Order is bound, commit with forge-commit and push with forge-push")
+        deny(f"{r}: while a Work Order is bound, commit with forge-commit; nothing is pushed by the PL")
 
 
 if __name__ == "__main__":

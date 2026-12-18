@@ -10,6 +10,7 @@ state directories, which specialists cannot read.
 """
 import argparse
 import os, sys
+sys.dont_write_bytecode = True  # before any local import (F2)
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
 import forgelib as F  # noqa: E402
 
@@ -74,6 +75,8 @@ def main():
             F._private_dir(p)
         d = F.new_ledger(o.wo, facts, wt, git_dir, branch, o.base, base_sha, o.known_commit, scratch, records)
         d["host"] = o.host.lower()
+        # Read-only snapshot of the engine checkout running this plugin (detection, not enforcement).
+        d["engine_integrity_start"] = F.engine_snapshot()
         if root_override:
             d["events"].append({"t": F.now(), "type": "root_override", "uid": 0})
         F.write_new_ledger(ledger, d)

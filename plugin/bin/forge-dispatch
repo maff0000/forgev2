@@ -10,7 +10,9 @@ requested dispatch is not permitted, none is made. Each specialist then runs as
 a fresh `claude -p` process under this account's Claude login, in a fresh empty
 HOME, with Claude Code's sandbox enforced (no unsandboxed fallback): commands in
 bubblewrap without network, and no access to the PL's home, Claude login, Git
-credentials, ledger, Git metadata or delivery record. Reviewers cannot write the
+credentials, ledger, Git metadata or delivery record. The specialist's Claude
+process itself still uses the shared account configuration: that is measured
+(shared_config_delta, metadata only), not isolated. Reviewers cannot write the
 worktree. Several specialists run concurrently. The final message is printed and kept,
 with its prompt, beside the ledger for the delivery record; a run that returns
 no usable result is recorded as 'void'. A reviewer that leaves the worktree
@@ -25,6 +27,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+sys.dont_write_bytecode = True  # before any local import (F2)
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
 import forgelib as F  # noqa: E402
 
@@ -95,6 +98,9 @@ def main():
                 ev["claude"] = exe
             slots.append(ev)
         snapshot, candidate = json.loads(F._dump(d)), d["candidate"]
+    # C-measure: metadata-only manifest of the shared Claude configuration, before and after.
+    # It measures; it does not isolate. A difference is not proof of who caused it.
+    config_before = F.config_manifest()
     results = [dict() for _ in jobs]
     threads = [threading.Thread(target=run_one, args=(snapshot, exe, role, prompt, out))
                for (role, prompt), out in zip(jobs, results)]
@@ -102,6 +108,7 @@ def main():
         t.start()
     for t in threads:
         t.join()
+    config_after = F.config_manifest()
     disp = F.dispatch_dir(path)
     F._private_dir(disp)
     failed = False
@@ -130,7 +137,8 @@ def main():
             record = {"spawn": slot["id"], "role": role, "n": slot["n"], "round": slot["round"],
                       "candidate": slot["candidate"], "exit": out["exit"], "reported": reported,
                       "prompt_sha256": hashlib.sha256(prompt).hexdigest(), "prompt": prompt.decode("utf-8"),
-                      "result": text, "stderr_tail": err if problem else "", "meta": meta}
+                      "result": text, "stderr_tail": err if problem else "", "meta": meta,
+                      "shared_config_delta": F.config_delta(config_before, config_after, j.get("session_id"))}
             F._atomic_write(os.path.join(disp, name), F._dump(record))
             d["events"].append({"t": F.now(), "type": "dispatched", "spawn": slot["id"], "role": role,
                                 "exit": out["exit"], "reported": reported, "output": f"dispatch/{name}"})
