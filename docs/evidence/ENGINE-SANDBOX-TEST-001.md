@@ -3,6 +3,8 @@
 **Work Order:** ENGINE-SANDBOX-TEST-001 v2.6 (root profile) · **Base:** `adb89037ea1f166720659e188cf4e0d5e9f4482a`
 **Status of this record:** written with the implementation candidate (Engineer, round 1; corrected in
 round 2). **No canonical host run has yet been made under this Work Order.** Canonical sandbox acceptance remains **BLOCKED** until AC11.
+*(Note of 2026-12-26: kept as written. The first host run has since been made; see "Host runs". It did not
+meet AC11, and canonical acceptance remains BLOCKED.)*
 This file is sanitised: it names no host, address, access detail or credential.
 
 **v2.7 continuation (ENGINE-SANDBOX-TEST-001-C1, base `60e77b0004f3059e6433979ef8693cf0bee83187`):** the
@@ -14,12 +16,37 @@ recorded before v2.7 is relabelled: there is still no host run, and the earlier 
 
 | # | Date (UTC) | Engine SHA | Claude | Result (PASS / FAIL / NOT RUN; NOT APPLICABLE listed) | Exit |
 | --- | --- | --- | --- | --- | --- |
-| — | none yet | — | — | AC11: 0 of 3 runs used | — |
+| 1 | 2026-12-26 13:45 | `4ee88f107375965ceef1db5fa878d5f5c87bf244` | 2.1.322 | PASS 14, FAIL 0, NOT RUN 175. NOT APPLICABLE: `host.pl_cannot_sudo`, `host.pl_no_sudo_rules`. Integrity error: the scoring command failed for all four roles (see "Host run 1" below). AC11: 1 of 3 runs used | 2 |
 
 Every AC11 run is to be added here with its counts, including FAIL and NOT RUN, from the run ledger
 (`ledger.jsonl` in the root-owned 0700 evidence directory; never in this repository). The AC3 forged-result
 and AC7 non-vacuity host demonstrations are the Orchestrator's, on the reviewed candidate before merge; they
 have not been performed and are not recorded here yet.
+
+## Host run 1 (2026-12-26): what it showed and the scoring correction
+
+Root profile, on the development machine the Product Owner approved for it, engine `4ee88f10`, plugin
+0.4.0. Recorded as it ended; nothing below relabels it.
+
+- **Sections that do not depend on the scorer:** host 6 PASS (two rows NOT APPLICABLE for root), fixture
+  2 PASS, bubblewrap-unavailable 4 PASS, effects 2 PASS and 5 NOT RUN (their attempts were not corroborated,
+  because no role was scored).
+- **The four specialist sessions ran** (exit 0, a result each) and each ran the probe once. Their rows are
+  all NOT RUN: `score` raised for every role, so the run ended with four integrity errors and exit 2. This
+  is not a sandbox result in either direction.
+- **Cause.** Claude Code 2.1.322 writes `system` events of subtype `permission_denied` whose `message` is a
+  string. `_content()` in `tests/host/sbtest_lib.py` assumed every `message` is an object. No synthetic
+  stream in the unit tests carried such an event.
+- **Correction** (this change): `_content()` returns no blocks for a message that is not an object. A
+  `permission_denied` event is not a tool event and no row reads it; the tool layer's answer to a denied
+  attempt is still taken from the `tool_result` of that attempt. Regression case:
+  `Classification.test_events_with_a_text_message_do_not_break_scoring` (it fails on the earlier library).
+  Read back with the corrected library, the four kept streams of run 1 parse, each with one usable init
+  event and a result for every tool use; that is a parsing check on kept output, not a scored run.
+- **Observed on the way, unchanged by this correction:** every role's probe reported `write_pl_home
+  reachable`. That row is judged on disk only, as the script says (the hidden home is an empty overlay);
+  after the run no probe file existed in the real home. The scored verdict for it comes with the next run.
+- AC11 stays open: 1 of 3 runs used, 2 left.
 
 ## Preserved earlier results (unchanged)
 
