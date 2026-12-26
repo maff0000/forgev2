@@ -20,7 +20,7 @@ Read the task (if it is a path, read the file). It must state:
 
 - `WO:` id (letters, digits, `._-`)
 - `REPO:` expected GitHub `OWNER/NAME`
-- `HOST:` exact verified execution/development host hostname (not the Orchestrator host)
+- `HOST:` exact verified development machine hostname (the machine this session runs on)
 - `ROOT:` absolute path of the project's canonical checkout
 - `WORKTREES:` absolute path of the project's authorised worktree parent (a sibling of ROOT)
 - Optional: `BASE:` (default `main`), `KNOWN_COMMIT:` (a SHA from the project's

@@ -137,8 +137,8 @@ sets: its proxy password (the proxy allows no hosts) and its session-inbox token
   scans each commit and the whole branch before push, using ForgeV2's own rules.
   Repository allowlists, `.gitleaksignore` and `gitleaks:allow` are not honoured.
 - **Worktree contents are untrusted:** the PL never runs code or Git hooks from
-  the worktree, never trusts its `.git` pointer, and writes the delivery record
-  into it without following links planted there.
+  the worktree, never trusts its `.git` pointer, and writes no part of the
+  delivery record into it (the record stays in the private state directory).
 - **Projects outside the PL home:** a project or worktree inside the PL's home
   or state directory is refused (specialists could not read it anyway).
 - **Root is the default** (FV2-D026): the tools require `FORGE_ALLOW_ROOT=1` to run as root and record it in the ledger.

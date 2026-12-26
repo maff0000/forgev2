@@ -8,7 +8,7 @@ ForgeV2 is **AI-first**. This is a task list for Claude, **not** a self-installe
 
 ```sh
 claude plugin validate <checkout>/plugin            # must pass
-# Launch PL with --plugin-dir <engine checkout>/plugin (never a user-scope copy)
+# Launch PL with --plugin-dir "$ENGINE/plugin", ENGINE being the engine checkout (never a user-scope copy)
 python3 -m unittest discover -s <checkout>/tests    # plugin self-tests
 <checkout>/tests/host/sandbox-boundary.sh <checkout>/plugin   # as root, on the development machine
 ```
