@@ -213,7 +213,7 @@ still needs a driven step, target label notwithstanding).
 - Playwright + a headless Chromium are invoked per audit run via a disposable
   local install (npx-style ephemeral fetch), never installed as a persistent
   service, daemon, or committed dependency of the application under audit.
-- No new Redis key, no durable "verification history" service, no browser
+- No new datastore or key, no durable "verification history" service, no browser
   session that outlives the audit run. Per run: start the app, run the
   interaction sequence, capture evidence, kill the app. That is the entire
   lifecycle.
@@ -267,8 +267,8 @@ Plus:
   contents: "Text + Image", "Bullet List"`) -- never just "worked."
 - This evidence goes into the PID's evidence trail in git (per WO Rule 1:
   git is durable truth) before the PID can be marked closed at PRODUCT_USABLE+.
-  Fabric/Redis may carry the live "starting audit" / "verdict is X" message
-  during the session -- it must never be the only place the evidence lives.
+  A session's live "starting audit" / "verdict is X" message is transient --
+  the evidence lives in git and GitHub, nowhere else.
 
 ### Falsifiability check for the Auditor itself
 

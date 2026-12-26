@@ -71,9 +71,9 @@ infra details, secrets), and confirmation the gitleaks gate is active
 
 ## 10. Persistence and Durable Truth
 
-What state this project keeps and where. Redis/fabric, if used at all, is
-messaging only — state this explicitly per project, don't assume it's
-understood.
+What state this project keeps and where. Git and GitHub hold all durable state;
+state explicitly per project any transient local state and where it is
+reconciled into the record, don't assume it's understood.
 
 ## 11. Git and GitHub
 

@@ -162,9 +162,10 @@ not carry a governed project's customer content.
 
 ## 10. Durable Truth
 
-Everything lives in this repository: doctrine, decisions, evidence. Redis
-or fabric may carry live messaging during a session; it holds nothing
-durable. If it isn't in git, it didn't happen.
+Everything lives in this repository: doctrine, decisions, evidence. Git and
+GitHub are the only durable record; no message, memory or key-value service
+carries project state, and a session's transient context is not a record.
+If it isn't in git, it didn't happen.
 
 **And "in git" is necessary, not sufficient** — a correction goes where the
 citation leads, not merely somewhere trackable. See

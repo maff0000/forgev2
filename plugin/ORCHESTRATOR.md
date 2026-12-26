@@ -74,6 +74,11 @@ stdout and stderr, and do not retry automatically. `session_id` and
 `total_cost_usd` are worth logging. `total_cost_usd` is Claude Code's modelled
 API-equivalent figure, not necessarily a separate charge on a subscription.
 
+When a PL run has returned, and before any handover, record in the project's
+GitHub continuity record the outcome, the candidate SHA, the seal digest and the
+execution counters the PL result reports (FV2-D025). The sealed record itself is
+not published.
+
 ## 4. Act on the status
 
 | Status | Meaning | Orchestrator action |
