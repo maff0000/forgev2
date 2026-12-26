@@ -736,7 +736,8 @@ class Docs(unittest.TestCase):
         text = open(os.path.join(PLUGIN, "ORCHESTRATOR.md")).read() + \
             open(os.path.join(PLUGIN, "skills", "deliver", "SKILL.md")).read()
         for need in ("--no-optional-locks", "GIT_OPTIONAL_LOCKS=0", "forge-ledger seal", "not enforcement",
-                     "exec env DISABLE_AUTOUPDATER=1 GIT_OPTIONAL_LOCKS=0 ", "--bootstrap-receipt", "--approval"):
+                     # the PL launch command itself carries the variable (root-first form, FV2-D026)
+                     "FORGE_ALLOW_ROOT=1 DISABLE_AUTOUPDATER=1 GIT_OPTIONAL_LOCKS=0 ", "--bootstrap-receipt", "--approval"):
             self.assertIn(need, text)
         readme = open(os.path.join(PLUGIN, "README.md")).read()
         for stale in ("committed to the branch", "followed by delivery-record files", "`forge-commit`/`forge-push`",
