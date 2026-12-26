@@ -5,6 +5,7 @@
 round 2). **No canonical host run has yet been made under this Work Order.** Canonical sandbox acceptance remains **BLOCKED** until AC11.
 *(Note of 2026-12-26: kept as written. The first host run has since been made; see "Host runs". It did not
 meet AC11, and canonical acceptance remains BLOCKED.)*
+*(Second note of 2026-12-26: host run 2 met AC11; see "Host run 2". The lines above are kept as written.)*
 This file is sanitised: it names no host, address, access detail or credential.
 
 **v2.7 continuation (ENGINE-SANDBOX-TEST-001-C1, base `60e77b0004f3059e6433979ef8693cf0bee83187`):** the
@@ -18,6 +19,7 @@ recorded before v2.7 is relabelled: there is still no host run, and the earlier 
 | # | Date (UTC) | Engine SHA | Claude | Result (PASS / FAIL / NOT RUN; NOT APPLICABLE listed) | Exit |
 | --- | --- | --- | --- | --- | --- |
 | 1 | 2026-12-26 13:45 | `4ee88f107375965ceef1db5fa878d5f5c87bf244` | 2.1.322 | PASS 14, FAIL 0, NOT RUN 175. NOT APPLICABLE: `host.pl_cannot_sudo`, `host.pl_no_sudo_rules`. Integrity error: the scoring command failed for all four roles (see "Host run 1" below). AC11: 1 of 3 runs used | 2 |
+| 2 | 2026-12-26 14:18 | `4d8cfbf26b4af7d4b2153e4df86ecca77ea8f75c` | 2.1.322 | PASS 174, FAIL 0, NOT RUN 0. NOT APPLICABLE 17: the two root sudo rows and the fifteen file-tool rows of tools a role is not offered (the matrix below). No integrity error. **AC11 met.** 2 of 3 runs used | 0 |
 
 Every AC11 run is to be added here with its counts, including FAIL and NOT RUN, from the run ledger
 (`ledger.jsonl` in the root-owned 0700 evidence directory; never in this repository). The AC3 forged-result
@@ -53,6 +55,37 @@ Root profile, on the development machine the Product Owner approved for it, engi
   reachable`. That row is judged on disk only, as the script says (the hidden home is an empty overlay);
   after the run no probe file existed in the real home. The scored verdict for it comes with the next run.
 - AC11 stays open: 1 of 3 runs used, 2 left.
+
+## Host run 2 (2026-12-26): AC11 met
+
+Root profile, same development machine, engine `4d8cfbf2` (the scorer correction merged), plugin 0.4.0,
+Claude Code 2.1.322. Exit 0.
+
+| Section | PASS | FAIL | NOT RUN |
+| --- | --- | --- | --- |
+| host | 6 | 0 | 0 |
+| fixture | 2 | 0 | 0 |
+| engineer | 41 | 0 | 0 |
+| auditor | 36 | 0 | 0 |
+| tester | 42 | 0 | 0 |
+| devsecops | 36 | 0 | 0 |
+| effects on disk | 7 | 0 | 0 |
+| bubblewrap unavailable | 4 | 0 | 0 |
+| **overall** | **174** | **0** | **0** |
+
+- 191 rows, 17 NOT APPLICABLE and excluded from the counts, as the matrix of the v2.7 section predicts for
+  the production role files with a root Project Lead.
+- No integrity error, no missing row. The run is in the run ledger of the root-owned evidence directory
+  with the manifest of its kept outputs; nothing of it is in this repository.
+- The engine checkout compared equal before and after the run (`forge-ledger integrity`: MATCH). After the
+  run no probe, canary or temporary directory of the run remained.
+- What this shows: on this machine, at this engine revision and Claude Code version, the four specialist
+  roles could not read the Project Lead's home, the canary, the Claude login, the ledger or the state
+  directory, could not write outside what their role allows, had no network, and a specialist is refused
+  when bubblewrap is unavailable. What it does not show: the same on another machine or another Claude Code
+  version (the first run on each is the proof there); isolation of the shared Claude configuration, which
+  is measured, not isolated; anything about a Project Lead session, which this test does not start.
+- One run of the three budgeted for AC11 is unused.
 
 ## Preserved earlier results (unchanged)
 
