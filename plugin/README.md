@@ -167,8 +167,8 @@ checks are pattern-based; it is not a security boundary.
 | Property | Status |
 | --- | --- |
 | PL-tool gates (identity, ledger, dispatch, commit, push, secrets) | Tested: `tests/test_forgev2.py` |
-| Specialist sandbox (commands, file tools, fail-closed start) for the Engineer, Auditor, Tester and DevSecOps | Test: `tests/host/sandbox-boundary.sh` (PASS, FAIL or NOT RUN per check). Tested under a non-root account at an earlier engine version. As root, one host run is recorded and it did not meet the acceptance criterion: its specialist rows were not scored (`docs/evidence/ENGINE-SANDBOX-TEST-001.md`, "Host runs") |
-| Delivery with sandboxed specialists under a non-root account | Live runs at an earlier engine version: `docs/evidence/FORGEV2-PLUGIN-BUILD-001.md`. The root default is not yet verified |
+| Specialist sandbox (commands, file tools, fail-closed start) for the Engineer, Auditor, Tester and DevSecOps | Test: `tests/host/sandbox-boundary.sh` (PASS, FAIL or NOT RUN per check). As root, on one development machine: host run 2 of 2026-12-26 passed with no FAIL and no NOT RUN (`docs/evidence/ENGINE-SANDBOX-TEST-001.md`, "Host runs"). Verified per machine and Claude Code version |
+| Delivery with sandboxed specialists | As root, on one development machine: one synthetic Work Order delivered at engine `4d8cfbf2` (`docs/evidence/ROOT-PROFILE-VERIFICATION-001.md`). Under a non-root account, live runs at an earlier engine version: `docs/evidence/FORGEV2-PLUGIN-BUILD-001.md`. Publication (`forge-publish`) exercised by fixture tests only |
 | Access by external engineers | **Not assessed** |
 
 ## Tests

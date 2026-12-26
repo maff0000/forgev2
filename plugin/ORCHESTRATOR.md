@@ -6,8 +6,10 @@ Orchestrator of its own, and no service, queue or daemon.
 
 **Status:** the plugin entry point and this contract were tested with headless
 runs at an earlier engine version (`docs/evidence/FORGEV2-PLUGIN-BUILD-001.md`).
-The root launch in section 2 is not yet verified (see `INSTALL.md`). A handoff
-from a live Orchestrator has **not** been run yet.
+The root launch in section 2 was run once, by an operator script, for a synthetic
+Work Order on one development machine (`docs/evidence/ROOT-PROFILE-VERIFICATION-001.md`);
+the root profile is verified per machine (see `INSTALL.md`). A handoff from an
+Orchestrator session working from the role-file snippet has **not** been run yet.
 
 ## Identity and subscription
 
