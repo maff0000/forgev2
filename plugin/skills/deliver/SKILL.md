@@ -31,7 +31,7 @@ Missing `WO`/`REPO`/`HOST`/`ROOT`/`WORKTREES`, or contradictory acceptance crite
 that cannot hold alongside a "change X"), is `BLOCKED` - return it; do not guess.
 Never infer a project directory from your current directory or a previous WO.
 If HOST is remote from the machine on which ForgeV2's tools execute, return
-BLOCKED; do not switch to Trinity's local filesystem, clone into `/tmp`, mount
+BLOCKED; do not switch to another machine's filesystem, clone into `/tmp`, mount
 the remote project, or invent an SSH transport.
 
 ## 2. Start (identity gate)

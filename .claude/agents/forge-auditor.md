@@ -46,7 +46,7 @@ normal bounded loop.
 
 ---
 
-> **File location (non-negotiable, Matt/Trinity 2026-08-31 correction):** this block belongs at `/srv/forge/.claude/agents/forge-auditor.md` -- inside the Forge repo, committed and pushed like everything else. Never a bare `.claude/agents/forge-auditor.md` reference and never a path outside `/srv/forge/`. Ambiguous project/global scope resolution for that filename is exactly how core Forge doctrine ends up uncaptured by Forge's own git history.
+> **File location (non-negotiable, 2026-08-31 correction):** this block belongs at `/srv/forge/.claude/agents/forge-auditor.md` -- inside the Forge repo, committed and pushed like everything else. Never a bare `.claude/agents/forge-auditor.md` reference and never a path outside `/srv/forge/`. Ambiguous project/global scope resolution for that filename is exactly how core Forge doctrine ends up uncaptured by Forge's own git history.
 
 ## Mandatory browser-verification gate
 
