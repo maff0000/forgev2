@@ -27,7 +27,7 @@ Documentation acceptance records agreed direction; it does not establish that ho
 
 ## Engine/application separation
 
-ForgeV2 is a tool used by other projects. Its installed release and application workspaces remain distinct; paths are recorded per machine. The approved deployment layout places ForgeV2 source under `/srv/src/forgev2/`, with `/srv/src/forgev2/main/` as its canonical source checkout and `/srv/src/forgev2/worktrees/` reserved for engine-development worktrees. The protected engine installation is `/srv/forgev2/`; PACMAN owns the independent application root `/srv/pacman/`. The verification evidence is in the [environment record](docs/evidence/STAGE1-ENVIRONMENT-RECONCILIATION-001.md). The root profile is not yet verified.
+ForgeV2 is a tool used by other projects. Its installed release and application workspaces remain distinct; paths are recorded per machine. The approved deployment layout places ForgeV2 source under `/srv/src/forgev2/`, with `/srv/src/forgev2/main/` as its canonical source checkout and `/srv/src/forgev2/worktrees/` reserved for engine-development worktrees. The protected engine installation is `/srv/forgev2/`; PACMAN owns the independent application root `/srv/pacman/`. The verification evidence is in the [environment record](docs/evidence/STAGE1-ENVIRONMENT-RECONCILIATION-001.md). The root profile is verified per machine; it was first verified on one development machine on 2026-12-26 (`docs/evidence/ROOT-PROFILE-VERIFICATION-001.md`).
 
 ## Inherited ForgeV1 baseline (preserved)
 

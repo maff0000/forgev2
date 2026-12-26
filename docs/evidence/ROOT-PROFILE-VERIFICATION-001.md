@@ -5,7 +5,9 @@ output. The restricted records stay on the machine.
 
 `INSTALL.md` says the root profile is verified on a machine only after the sandbox boundary test and one
 synthetic delivery pass there. This is the record of both on one development machine, which the Product
-Owner approved for it although it also runs other services.
+Owner approved for it although it also runs other services (issue #5, the direction record of 2026-12-26).
+It is written by the operator who made the runs, from the restricted records; nobody else has checked
+those records.
 
 ## What was installed
 
@@ -25,7 +27,8 @@ engine (ignored by Git, dated 2026-11-19) was removed from the checkout; no v0.4
 - On the machine, as root, on an exported copy of `4ee88f10`: 240 tests, OK, none skipped.
 - In a disposable Debian 12 container without network, on an exported copy of `4d8cfbf2`: 242 tests, OK,
   none skipped. The suite was not repeated on the machine at `4d8cfbf2`; the two revisions differ in the
-  test harness library, its tests and documents only.
+  test harness library, its tests, documents and one line of the Project Lead's instructions
+  (`plugin/skills/deliver/SKILL.md`); no engine tool, hook or role file differs.
 
 ## Sandbox boundary test
 
@@ -38,7 +41,7 @@ One Work Order on a disposable local repository made for it (a two-function Pyth
 tests; no customer data; a remote that does not exist and was never contacted), `PUSH: no`. Launched once
 with the launch block of `plugin/ORCHESTRATOR.md` section 2 as written at `4d8cfbf2`, by an operator script.
 
-| Check (`plugin/ORCHESTRATOR.md` section 3) | Result |
+| Check | Result |
 | --- | --- |
 | Process exit, JSON result | exit 0; `type` result, `subtype` success, `is_error` false |
 | First line of the result | `# WO-SYN-001 - DELIVERED` |
@@ -51,6 +54,9 @@ with the launch block of `plugin/ORCHESTRATOR.md` section 2 as written at `4d8cf
 | Worktree | no delivery-record file in it; nothing pushed; no remote ref created |
 | Time | under two minutes from launch to result |
 
+The first three rows cover the four checks of `plugin/ORCHESTRATOR.md` section 3 (the first row covers
+two of them); the rest are additional.
+
 The Tester's report says the suite passed and failed against six mutants of the change; that is the
 Tester's statement in the sealed record, not repeated here.
 
@@ -58,11 +64,11 @@ Tester's statement in the sealed record, not repeated here.
 
 - **Name resolution.** `forge-start` asks the system for the machine's fully qualified name. On this
   machine its own name was not in the hosts file, so every call waited about ten seconds on DNS. Adding
-  the name there (with the Product Owner's approval) removed the wait. It never affected a result.
+  the name there (with the Product Owner's approval, given to the operator directly) removed the wait. It never affected a result.
 - **User-level hooks load into the Project Lead session**, as `INSTALL.md` warns. This machine has a
   session-start hook belonging to other work; in the run it printed one error line and the delivery was
   not affected. A hook that printed instructions would reach the Project Lead as text.
-- The figure Claude Code reports for the Project Lead session alone was about 0.92 (API-equivalent, not
+- The figure Claude Code reports for the Project Lead session alone was about 0.92 US dollars (API-equivalent, not
   necessarily a charge on a subscription); the four specialist sessions are not in that figure.
 
 ## What this does not show
