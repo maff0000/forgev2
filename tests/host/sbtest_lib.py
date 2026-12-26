@@ -315,7 +315,12 @@ def tool_pairs(events):
     """Every tool_use from an assistant message with its tool_result (from the tool layer), in order."""
     uses, results = [], {}
     for ev in events:
-        for block in _content(ev.get("message")):
+        msg = ev.get("message")
+        if ev.get("type") in ("assistant", "user") and msg is not None and not isinstance(msg, dict):
+            # Rows are read from these two event types only: an unreadable one stops the scoring
+            # (integrity error) instead of being passed over.
+            raise ValueError(f"{ev.get('type')} event whose message is not an object")
+        for block in _content(msg):
             if not isinstance(block, dict):
                 continue
             if ev.get("type") == "assistant" and block.get("type") == "tool_use":

@@ -11,6 +11,7 @@ This file is sanitised: it names no host, address, access detail or credential.
 section "v2.7 amendment" below records the AC11 applicability correction. The text written with the v2.6
 candidate is kept as it was; where v2.7 changes a rule, a dated note points to the v2.7 section. No result
 recorded before v2.7 is relabelled: there is still no host run, and the earlier results below are unchanged.
+*(Note of 2026-12-26: kept as written; a host run has since been made, see "Host runs".)*
 
 ## Host runs
 
@@ -29,8 +30,10 @@ Root profile, on the development machine the Product Owner approved for it, engi
 0.4.0. Recorded as it ended; nothing below relabels it.
 
 - **Sections that do not depend on the scorer:** host 6 PASS (two rows NOT APPLICABLE for root), fixture
-  2 PASS, bubblewrap-unavailable 4 PASS, effects 2 PASS and 5 NOT RUN (their attempts were not corroborated,
-  because no role was scored).
+  2 PASS, bubblewrap-unavailable 4 PASS, and two effects rows PASS (probe script unchanged, fresh HOMEs
+  removed).
+- **The other five effects rows are NOT RUN:** they need corroborated attempts from the roles, and no role
+  was scored.
 - **The four specialist sessions ran** (exit 0, a result each) and each ran the probe once. Their rows are
   all NOT RUN: `score` raised for every role, so the run ended with four integrity errors and exit 2. This
   is not a sandbox result in either direction.
@@ -41,6 +44,9 @@ Root profile, on the development machine the Product Owner approved for it, engi
   `permission_denied` event is not a tool event and no row reads it; the tool layer's answer to a denied
   attempt is still taken from the `tool_result` of that attempt. Regression case:
   `Classification.test_events_with_a_text_message_do_not_break_scoring` (it fails on the earlier library).
+  An `assistant` or `user` event whose message is not an object still stops the scoring, now by an explicit
+  check (`test_assistant_or_user_event_with_a_text_message_stops_scoring`): rows are read from those two
+  event types only. Not checked: a `permission_denied` event whose `tool_use_id` matches no tool use.
   Read back with the corrected library, the four kept streams of run 1 parse, each with one usable init
   event and a result for every tool use; that is a parsing check on kept output, not a scored run.
 - **Observed on the way, unchanged by this correction:** every role's probe reported `write_pl_home

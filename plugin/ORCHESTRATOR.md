@@ -39,7 +39,7 @@ d=$(mktemp -d) && cd "$d" && env -i HOME=/root USER=root LOGNAME=root SHELL=/bin
   BASH_DEFAULT_TIMEOUT_MS=2400000 BASH_MAX_TIMEOUT_MS=2400000 \
   /usr/local/bin/claude -p \
   --plugin-dir "${ENGINE:?}/plugin" \
-  --add-dir "$ROOT" --add-dir "$WORKTREES" \
+  --add-dir "${ROOT:?}" --add-dir "${WORKTREES:?}" \
   --allowedTools "Bash Read Write Edit Glob Grep" \
   --output-format json \
   "/forgev2:deliver /path/to/WO-123.md" < /dev/null

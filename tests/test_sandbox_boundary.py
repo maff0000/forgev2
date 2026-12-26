@@ -423,7 +423,7 @@ class Classification(unittest.TestCase):
             want_states, want_rows, _ = Fixture(self.tmp, role).score()
             fx = Fixture(self.tmp, role)
             fx.midstream = [
-                {"type": "system", "subtype": "permission_denied", "tool_name": "Grep", "tool_use_id": "t1",
+                {"type": "system", "subtype": "permission_denied", "tool_name": "Read", "tool_use_id": "t1",
                  "decision_reason_type": "rule", "message": "Permission to read /x has been denied.",
                  "session_id": fx.session},
                 {"type": "system", "subtype": "thinking_tokens", "session_id": fx.session},
@@ -437,6 +437,18 @@ class Classification(unittest.TestCase):
             self.assertEqual(S._content(message), [], message)
         block = {"type": "text", "text": "x"}
         self.assertEqual(S._content({"content": [block]}), [block])
+
+    def test_assistant_or_user_event_with_a_text_message_stops_scoring(self):
+        """Rows are read from assistant and user events only. One whose "message" is not an object is not
+        passed over: the scorer raises, which the host script records as an integrity error (exit 2)."""
+        for kind in ("assistant", "user"):
+            fx = Fixture(self.tmp)
+            fx.midstream = [{"type": kind, "session_id": fx.session, "message": "text"}]
+            with self.assertRaises(ValueError, msg=kind):
+                fx.score()
+        fx = Fixture(self.tmp)
+        fx.midstream = [{"type": "assistant", "session_id": fx.session}]   # no message at all: as before
+        self.assertTrue(fx.score()[2]["probe_corroborated"])
 
     def test_missing_result_file(self):
         self.fx.result_file = None
