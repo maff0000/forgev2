@@ -297,7 +297,9 @@ def final_result(events):
 
 
 def _content(msg):
-    c = (msg or {}).get("content")
+    """Content blocks of an event's message. Only a message object has blocks: Claude Code also emits
+    events whose "message" is plain text (system/permission_denied), and those have none."""
+    c = msg.get("content") if isinstance(msg, dict) else None
     return c if isinstance(c, list) else []
 
 
