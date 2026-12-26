@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""forge-publish: source-only publication plan (Orchestrator only; dry run by default).
+
+Usage: forge-publish --root CHECKOUT --repo OWNER/NAME --base SHA --branch NAME
+                     --author "NAME <EMAIL>" --date ISO8601 --ledger SEALED_LEDGER
+                     --seal RECORDS_SHA256 --authority REVIEW_AUTHORITY --approval APPROVAL_FILE
+                     (--tree SOURCE_SHA:MESSAGE_FILE --expect-tree TREE --expect-diff SHA256)...
+                     [--bootstrap-receipt RECEIPT_FILE] [--push --approved-sha SHA ...]
+
+The approval file is a restricted JSON file (owned by this account, closed to group
+and others) transcribing the exact approval: authority, repo, base, branch, author,
+date, records_sha256 and steps [{source, tree, diff_sha256}] in order; for --push
+also commits [the exact planned SHAs]. Every value given on the command line and
+every value in the plan must equal it; anything else is refused.
+
+--bootstrap-receipt is the route for a record closed by the v0.3.0 engine, which has
+no seal: the record is checked read-only against a detached receipt written by
+forge-ledger bootstrap-receipt. The historical ledger is never rewritten or sealed,
+its recorded outcome is reported as it is (never as a v0.4 DELIVERED record), and
+this route is a dry run only: --push is refused.
+
+Each step becomes one new commit whose tree is exactly the approved source tree,
+on the exact current tip of the remote default branch. No local history, author,
+date or message is carried over, and no delivery record is published. The plan is
+bound to the sealed record (receipt digest), the reviewed candidate and the named
+review authority. Every check fails closed: exit 1, no ref written, no push.
+A dry run writes objects only to a temporary object directory that is removed.
+--push pushes only the separately approved, exact planned SHAs, after repeating
+every check and re-reading the remote tip, without force, to a new branch.
+The scans here do not prove the absence of unknown secrets.
+"""
+import argparse
+import hashlib
+import json
+import os
+import pwd
+import re
+import socket
+import sys
+import tempfile
+sys.dont_write_bytecode = True  # before any local import (F2)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
+import forgelib as F  # noqa: E402
+
+SHA = re.compile(r"^[0-9a-f]{40}$")
+AUTHOR = re.compile(r"^([^<>\n]+) <([^<>\s]+@[^<>\s]+)>$")
+BRANCH = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,100}$")
+MODES = ("100644", "100755", "040000")
+
+
+def remote_url(facts):
+    """The only transport: the push URL check_repo verified as the expected GitHub repository."""
+    return facts["push_url"]
+
+
+def identifiers(root, ledger, d):
+    """Run-time identifiers that must not appear in published content. Never stored."""
+    home = pwd.getpwuid(os.geteuid()).pw_dir
+    wo_dir = os.path.dirname(ledger)
+    mail = F.git("config", "user.email", cwd=root, check=False)
+    ids = {socket.gethostname(), socket.getfqdn(), home, os.path.expanduser("~"), F.state_dir(), root,
+           d.get("root"), os.path.dirname(d.get("worktree") or ""), d.get("worktree"), d.get("host"),
+           ledger, wo_dir, os.path.basename(os.path.dirname(wo_dir)), d.get("records"), d.get("scratch"), mail}
+    return sorted(x.lower() for x in ids if x and len(x) >= 4 and x != "localhost")
+
+
+def found(ids, text):
+    low = text.lower()
+    return any(i in low for i in ids)
+
+
+def build(o, facts, d, ids, env):
+    root, url = facts["root"], remote_url(facts)
+
+    def g(*args, check=True):
+        return F.git("-c", "core.fsmonitor=false", *args, cwd=root, check=check, env=env)
+
+    out = F.git_run("ls-remote", "--symref", url, "HEAD", cwd=root, env=env)
+    m = re.search(r"^ref: refs/heads/(\S+)\tHEAD$", out.stdout, re.M)
+    t = re.search(r"^([0-9a-f]{40})\tHEAD$", out.stdout, re.M)
+    if out.returncode != 0 or not m or not t:
+        raise F.ForgeError("cannot read the remote default branch and tip")
+    default, tip = m.group(1), t.group(1)
+    if o.base != tip:
+        raise F.ForgeError(f"stale or unknown base: the remote default branch {default} is at {tip}, "
+                           f"not the given base {o.base}")
+    if g("cat-file", "-t", o.base, check=False) != "commit":
+        raise F.ForgeError("the base commit is not present locally")
+    if not BRANCH.match(o.branch) or ".." in o.branch or o.branch in F.PROTECTED_BRANCHES or o.branch == default:
+        raise F.ForgeError(f"refusing branch {o.branch!r}: never the default or a protected branch")
+    if F.git_run("ls-remote", "--exit-code", url, f"refs/heads/{o.branch}", cwd=root, env=env).returncode != 2:
+        raise F.ForgeError(f"branch {o.branch} already exists on the remote, or the remote cannot be read")
+    name, mail = AUTHOR.match(o.author).groups()
+    if found(ids, o.author) or found(ids, o.branch):
+        raise F.ForgeError("a run-time identifier appears in the author or branch name")
+    cenv = dict(env, GIT_AUTHOR_NAME=name, GIT_AUTHOR_EMAIL=mail, GIT_AUTHOR_DATE=o.date,
+                GIT_COMMITTER_NAME=name, GIT_COMMITTER_EMAIL=mail, GIT_COMMITTER_DATE=o.date)
+    parent, steps = o.base, []
+    for (source, msgfile), want_tree, want_diff in zip(o.steps, o.expect_tree, o.expect_diff):
+        tree = g("rev-parse", "--verify", f"{source}^{{tree}}")
+        if tree != want_tree:
+            raise F.ForgeError(f"tree mismatch: {source} has tree {tree}, not the approved {want_tree}")
+        with open(msgfile, encoding="utf-8") as f:
+            message = f.read()
+        if not message.strip() or found(ids, message):
+            raise F.ForgeError(f"the commit message for {source[:12]} is empty or contains a run-time identifier")
+        for line in g("ls-tree", "-r", "-t", "--full-tree", tree).splitlines():
+            meta, path = line.split("\t", 1)
+            mode = meta.split()[0]
+            if ".forge" in path.strip('"').split("/"):
+                raise F.ForgeError(f"the tree contains a .forge path: {path}")
+            if mode not in MODES:
+                raise F.ForgeError(f"the tree contains a link, submodule or unusual mode ({mode}): {path}")
+            if path.startswith('"') or found(ids, path):
+                raise F.ForgeError(f"a path cannot be assessed or contains a run-time identifier: {path}")
+        new = F.git("-c", "core.fsmonitor=false", "commit-tree", tree, "-p", parent, "-F", msgfile,
+                    cwd=root, env=cenv)
+        raw = g("cat-file", "commit", new)
+        head = raw.split("\n\n", 1)[0].splitlines()
+        if head[:2] != [f"tree {tree}", f"parent {parent}"] or len(head) != 4 \
+                or not head[2].startswith(f"author {name} <{mail}> ") \
+                or not head[3].startswith(f"committer {name} <{mail}> ") or g("rev-parse", f"{new}^{{tree}}") != tree:
+            raise F.ForgeError("the new commit does not have exactly the planned tree, parent and identity")
+        r = F.subprocess.run(["git", "-c", "core.fsmonitor=false", "diff", "--full-index", "--binary", parent, new,
+                              "--", ".", ":(exclude).forge"], cwd=root, env=F._env(env), capture_output=True)
+        digest = hashlib.sha256(r.stdout).hexdigest()
+        if r.returncode != 0 or digest != want_diff:
+            raise F.ForgeError(f"diff hash mismatch for {source[:12]}: got {digest}, expected {want_diff}")
+        if any(x.startswith("-\t-\t") for x in g("diff", "--numstat", "--no-renames", parent, new).splitlines()):
+            raise F.ForgeError("the step changes a binary file, which cannot be assessed; refusing")
+        added = [x[1:] for x in r.stdout.decode("utf-8", "replace").splitlines()
+                 if x.startswith("+") and not x.startswith("+++ ")]
+        if found(ids, "\n".join(added)):
+            raise F.ForgeError(f"a run-time identifier appears in the lines added by {source[:12]}")
+        steps.append({"source": source, "tree": tree, "commit": new, "parent": parent, "diff_sha256": digest,
+                      "checks": {"tree_equals_source": True, "no_forge_path": True, "modes_plain": True,
+                                 "no_binary_change": True, "diff_hash": True, "metadata": True,
+                                 "runtime_identifiers": "none found"}})
+        parent = new
+    if not F.gitleaks_scan(None, f"--log-opts={o.base}..{parent}", env=env):
+        raise F.ForgeError("gitleaks reported a likely secret in the new commits; nothing is published")
+    return {"base": o.base, "default_branch": default, "remote_tip": tip, "branch": o.branch, "steps": steps,
+            "gitleaks": "no finding", "url": url}
+
+
+def verify(o, ledger):
+    return F.verify_bootstrap(ledger, os.path.realpath(o.bootstrap_receipt)) if o.bootstrap_receipt \
+        else F.verify_records(ledger)
+
+
+def approved(o):
+    """The plan is bound to the exact approval: every approved value must equal the request."""
+    path = F._restricted_file(os.path.realpath(o.approval), "approval file")
+    with open(path, "rb") as f:
+        raw = f.read()
+    ap = json.loads(raw)
+    if not isinstance(ap, dict):
+        raise F.ForgeError("approval mismatch: the approval file is not a JSON object")
+    want = {"authority": o.authority, "repo": o.repo, "base": o.base, "branch": o.branch, "author": o.author,
+            "date": o.date, "records_sha256": o.seal,
+            "steps": [{"source": s, "tree": t, "diff_sha256": x}
+                      for (s, _), t, x in zip(o.steps, o.expect_tree, o.expect_diff)]}
+    bad = sorted(k for k in want if ap.get(k) != want[k])
+    commits = ap.get("commits", [])
+    if bad or set(ap) - set(want) - {"commits"} or not isinstance(commits, list) \
+            or any(not isinstance(c, str) or not SHA.match(c) for c in commits):
+        raise F.ForgeError("approval mismatch: the request differs from the approval file in "
+                           + (", ".join(bad) or "unknown or malformed fields"))
+    return ap, hashlib.sha256(raw).hexdigest()
+
+
+def main():
+    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    for name in ("root", "repo", "base", "branch", "author", "date", "ledger", "seal", "authority", "approval"):
+        a.add_argument("--" + name, required=True)
+    a.add_argument("--tree", action="append", required=True)
+    a.add_argument("--expect-tree", action="append", default=[])
+    a.add_argument("--expect-diff", action="append", default=[])
+    a.add_argument("--approved-sha", action="append", default=[])
+    a.add_argument("--bootstrap-receipt")
+    a.add_argument("--push", action="store_true")
+    o = a.parse_args()
+    F.require_non_root()
+    if F.ledger_for_session(os.environ.get("CLAUDE_CODE_SESSION_ID", "")):
+        raise F.ForgeError("this session is a Project Lead bound to a Work Order; the PL never publishes")
+    o.steps = [tuple(x.split(":", 1)) if ":" in x else (x, "") for x in o.tree]
+    if not (len(o.steps) == len(o.expect_tree) == len(o.expect_diff)):
+        raise F.ForgeError("every --tree step needs its own --expect-tree and --expect-diff")
+    for s in [o.base] + [x[0] for x in o.steps] + o.expect_tree:
+        if not SHA.match(s):
+            raise F.ForgeError(f"{s!r} is not a full 40-character SHA")
+    if any(not m for _, m in o.steps) or not AUTHOR.match(o.author) or not o.authority.strip():
+        raise F.ForgeError("each step needs SOURCE_SHA:MESSAGE_FILE; --author is 'NAME <EMAIL>'; "
+                           "--authority names the review authority")
+    ledger = os.path.realpath(o.ledger)
+    if o.bootstrap_receipt and o.push:
+        raise F.ForgeError("the bootstrap route is a dry run only: an unsealed v0.3.0 record is never pushed from")
+    receipt = verify(o, ledger)  # fails closed on a missing, interrupted or changed seal or receipt
+    with F.locked_ledger(ledger, write=False) as d:
+        pass
+    if receipt["records_sha256"] != o.seal:
+        raise F.ForgeError("the sealed record is not the approved one: receipt digest differs from --seal")
+    if not o.bootstrap_receipt and (d["outcome"] != "DELIVERED" or d["candidate"] != o.steps[-1][0]):
+        raise F.ForgeError("the final step is not the reviewed candidate of a DELIVERED, sealed Work Order")
+    approval, approval_sha256 = approved(o)
+    facts = F.check_repo(o.root, o.repo)
+    if d["repo"] != facts["repo"]:
+        raise F.ForgeError("the sealed record belongs to a different repository")
+    ids = identifiers(facts["root"], ledger, d)
+    with tempfile.TemporaryDirectory(prefix="forgev2-publish-") as tmp:
+        # New objects go to a disposable object directory; the checkout is not written and no ref is made.
+        env = {"GIT_DIR": facts["common_dir"], "GIT_OBJECT_DIRECTORY": os.path.join(tmp, "objects"),
+               "GIT_ALTERNATE_OBJECT_DIRECTORIES": os.path.join(facts["common_dir"], "objects")}
+        os.makedirs(env["GIT_OBJECT_DIRECTORY"])
+        plan = build(o, facts, d, ids, env)
+        url = plan.pop("url")
+        if [s["commit"] for s in plan["steps"]] != approval.get("commits", [s["commit"] for s in plan["steps"]]):
+            raise F.ForgeError("approval mismatch: the planned commits are not the approved commits")
+        record = {"kind": F.BOOTSTRAP_KIND, "outcome": d["outcome"], "v04_sealed": False, "publishable": False} \
+            if o.bootstrap_receipt else {"kind": "sealed", "outcome": d["outcome"], "v04_sealed": True}
+        plan.update(repo=facts["repo"], authority=o.authority, records_sha256=o.seal, candidate=d["candidate"],
+                    approval_sha256=approval_sha256, record=record,
+                    author=o.author, date=o.date, pushed=False,
+                    limits="checks fail closed; scans do not prove the absence of unknown secrets")
+        if o.push:
+            planned = [s["commit"] for s in plan["steps"]]
+            if o.approved_sha != planned or approval.get("commits") != planned:
+                raise F.ForgeError("--push needs --approved-sha and the approval file's commits for exactly "
+                                   "the planned commits, in order")
+            verify(o, ledger)
+            if approved(o)[1] != approval_sha256:
+                raise F.ForgeError("the approval file changed during publication; nothing was pushed")
+            again = build(o, facts, d, ids, env)  # every check and the remote tip, once more
+            if [s["commit"] for s in again["steps"]] != planned or again["remote_tip"] != plan["remote_tip"]:
+                raise F.ForgeError("the plan or the remote changed during publication; nothing was pushed")
+            # Hooks are not bypassed: only the trusted hooks of the PL-owned Git directory run (as in
+            # forge-commit), never hooks from a worktree and never --no-verify.
+            hooks = os.path.join(facts["common_dir"], "hooks")
+            r = F.git_run("-c", "core.fsmonitor=false", "-c", f"core.hooksPath={hooks}", "push", "--no-force",
+                          url, f"{planned[-1]}:refs/heads/{o.branch}", cwd=facts["root"], env=env)
+            if r.returncode != 0:
+                sys.stderr.write(r.stderr)
+                raise F.ForgeError("push failed")
+            plan["pushed"] = True
+        F.emit(plan)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (F.ForgeError, OSError, ValueError) as e:
+        print(f"forge-publish: REFUSED, nothing pushed, no ref written: {e}", file=sys.stderr)
+        sys.exit(1)

@@ -10,7 +10,7 @@ ForgeV2 is **AI-first**. This is a task list for Claude, **not** a self-installe
 claude plugin validate <checkout>/plugin            # must pass
 # Launch PL with --plugin-dir <engine checkout>/plugin (never a user-scope copy)
 python3 -m unittest discover -s <checkout>/tests    # plugin self-tests
-<checkout>/tests/host/sandbox-boundary.sh <checkout>/plugin root   # as root; being repaired under issue #5, cannot pass yet
+<checkout>/tests/host/sandbox-boundary.sh <checkout>/plugin   # as root, on the development machine
 ```
 
 Prerequisites on the development machine: the installation below, `git`, `python3`, gitleaks installed root-owned at `/usr/local/bin/gitleaks` from the official release after checking the archive against the release-published SHA-256 (v8.30.1 linux x64: archive `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb`, binary `88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509`; the plugin refuses any other build unless its SHA-256 is listed in `FORGE_GITLEAKS_SHA256`), and, only for a Work Order that pushes, push access to the target repository from the account running the PL.
@@ -32,6 +32,8 @@ Then place the engine checkout outside every project, and for each project a dir
 
 **What this does not give.** One operating-system identity is not technical separation between agents; root-written records are not tamper-proof, and a root process can change the engine checkout. The specialist sandbox is the only technical restriction: a specialist can read everything root can outside root's home, Claude configuration and ForgeV2 state. The root profile is **not yet verified**; it is verified on a machine only after the sandbox boundary test and one synthetic delivery pass there.
 
+Verify, as root, with `<checkout>/tests/host/sandbox-boundary.sh <checkout>/plugin`.
+
 ## Product Owner's one-line request
 
 > Claude, review `https://github.com/maff0000/forgev2`, follow its `INSTALL.md`, install the approved ForgeV2 version on the named target, connect it to my existing Orchestrator, test it, and report PASS or the specific blocker. Reuse my working Claude subscription; do not create another login, subscription, or API key.
@@ -51,3 +53,10 @@ Then place the engine checkout outside every project, and for each project a dir
 ## Stop only for material reasons
 
 Ask the Product Owner for **one consolidated approval** when host changes beyond this checklist, new credentials, or materially destructive operations are required. Stop on unknown host identity, missing software, failed isolation tests, or an unsatisfied security-critical prerequisite. Otherwise proceed autonomously with recoverable corrections. Do not change ForgeV1, protected engine/application roots, or engineer on unrelated projects without explicit authority.
+
+## v0.4.0 notes
+
+- Records are sealed in the private state directory and never pushed; publication is `forge-publish` under a separate Product Owner gate (`forge-push` is retired).
+- The hook runs `/usr/bin/python3 -I -B`; no engine entrypoint writes bytecode.
+- Start the PL with `GIT_OPTIONAL_LOCKS=0` and inspect the installed engine only with `git --no-optional-locks` (detection, not enforcement against root).
+- Specialists use the shared Claude configuration; writes are measured, not isolated.
