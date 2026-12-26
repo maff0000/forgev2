@@ -297,7 +297,9 @@ def final_result(events):
 
 
 def _content(msg):
-    c = (msg or {}).get("content")
+    """Content blocks of an event's message. Only a message object has blocks: Claude Code also emits
+    events whose "message" is plain text (system/permission_denied), and those have none."""
+    c = msg.get("content") if isinstance(msg, dict) else None
     return c if isinstance(c, list) else []
 
 
@@ -313,7 +315,12 @@ def tool_pairs(events):
     """Every tool_use from an assistant message with its tool_result (from the tool layer), in order."""
     uses, results = [], {}
     for ev in events:
-        for block in _content(ev.get("message")):
+        msg = ev.get("message")
+        if ev.get("type") in ("assistant", "user") and msg is not None and not isinstance(msg, dict):
+            # Rows are read from these two event types only: an unreadable one stops the scoring
+            # (integrity error) instead of being passed over.
+            raise ValueError(f"{ev.get('type')} event whose message is not an object")
+        for block in _content(msg):
             if not isinstance(block, dict):
                 continue
             if ev.get("type") == "assistant" and block.get("type") == "tool_use":

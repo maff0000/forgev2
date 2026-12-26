@@ -137,8 +137,8 @@ sets: its proxy password (the proxy allows no hosts) and its session-inbox token
   scans each commit and the whole branch before push, using ForgeV2's own rules.
   Repository allowlists, `.gitleaksignore` and `gitleaks:allow` are not honoured.
 - **Worktree contents are untrusted:** the PL never runs code or Git hooks from
-  the worktree, never trusts its `.git` pointer, and writes the delivery record
-  into it without following links planted there.
+  the worktree, never trusts its `.git` pointer, and writes no part of the
+  delivery record into it (the record stays in the private state directory).
 - **Projects outside the PL home:** a project or worktree inside the PL's home
   or state directory is refused (specialists could not read it anyway).
 - **Root is the default** (FV2-D026): the tools require `FORGE_ALLOW_ROOT=1` to run as root and record it in the ledger.
@@ -167,7 +167,7 @@ checks are pattern-based; it is not a security boundary.
 | Property | Status |
 | --- | --- |
 | PL-tool gates (identity, ledger, dispatch, commit, push, secrets) | Tested: `tests/test_forgev2.py` |
-| Specialist sandbox (commands, file tools, fail-closed start) for the Engineer, Auditor, Tester and DevSecOps | Test: `tests/host/sandbox-boundary.sh` (PASS, FAIL or NOT RUN per check). Tested under a non-root account at an earlier engine version; no canonical run of the repaired test as root is recorded yet (`docs/evidence/ENGINE-SANDBOX-TEST-001.md`) |
+| Specialist sandbox (commands, file tools, fail-closed start) for the Engineer, Auditor, Tester and DevSecOps | Test: `tests/host/sandbox-boundary.sh` (PASS, FAIL or NOT RUN per check). Tested under a non-root account at an earlier engine version. As root, one host run is recorded and it did not meet the acceptance criterion: its specialist rows were not scored (`docs/evidence/ENGINE-SANDBOX-TEST-001.md`, "Host runs") |
 | Delivery with sandboxed specialists under a non-root account | Live runs at an earlier engine version: `docs/evidence/FORGEV2-PLUGIN-BUILD-001.md`. The root default is not yet verified |
 | Access by external engineers | **Not assessed** |
 

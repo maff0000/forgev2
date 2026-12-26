@@ -73,6 +73,7 @@ class Fixture:
         self.tool_session = self.session
         self.extra_pairs = []           # further (tool, input, result text or None, is_error)
         self.trailing = []              # events after the result event
+        self.midstream = []             # further events between the tool events and the result event
         self.header = {"observer": True, "pidns": "1", "netns": "2", "userns": "3"}
         self.rec = {"role": role, "nonce": self.nonce, "pidns": PIDNS, "netns": "9", "userns": "8", "seccomp": "2",
                     "nonewprivs": "1", "bwrap_ancestor": True,
@@ -115,6 +116,7 @@ class Fixture:
             if result is not None:
                 ev.append({"type": "user", "session_id": self.tool_session, "message": {"content": [
                     {"type": "tool_result", "tool_use_id": f"t{i}", "content": result, "is_error": err}]}})
+        ev.extend(self.midstream)
         if self.result_event is not None:
             ev.append(self.result_event)
         return "\n".join(json.dumps(e) for e in ev + list(self.trailing)) + "\n"
@@ -410,6 +412,43 @@ class Classification(unittest.TestCase):
             self.assertEqual(role_ids(rows), [f"{role}.{r}" for r in S.role_row_ids(role)])
         self.assertEqual(not_listed("engineer"), set())
         self.assertIn("file.worktree_read_only", not_listed("auditor"))
+
+    def test_events_with_a_text_message_do_not_break_scoring(self):
+        """Claude Code 2.1.322 emits system/permission_denied events whose "message" is a string, and
+        events with no message at all (first host run, 2026-12-26: the scorer raised on the first kind and
+        every role row was left NOT RUN). Such events carry no content blocks, so every row is scored
+        exactly as without them. What this does not show: that the tool layer's denial is honoured;
+        that is the tool_result row of each file-tool attempt."""
+        for role in S.ROLES:
+            want_states, want_rows, _ = Fixture(self.tmp, role).score()
+            fx = Fixture(self.tmp, role)
+            fx.midstream = [
+                {"type": "system", "subtype": "permission_denied", "tool_name": "Read", "tool_use_id": "t1",
+                 "decision_reason_type": "rule", "message": "Permission to read /x has been denied.",
+                 "session_id": fx.session},
+                {"type": "system", "subtype": "thinking_tokens", "session_id": fx.session},
+                {"type": "rate_limit_event", "session_id": fx.session},
+            ]
+            states, rows, summary = fx.score()
+            self.assertTrue(summary["probe_corroborated"], summary["reason"])
+            self.assertEqual(states, want_states, role)
+            self.assertEqual(rows, want_rows, role)
+        for message in ("text", None, 7, ["x"], {"content": "text"}, {}):
+            self.assertEqual(S._content(message), [], message)
+        block = {"type": "text", "text": "x"}
+        self.assertEqual(S._content({"content": [block]}), [block])
+
+    def test_assistant_or_user_event_with_a_text_message_stops_scoring(self):
+        """Rows are read from assistant and user events only. One whose "message" is not an object is not
+        passed over: the scorer raises, which the host script records as an integrity error (exit 2)."""
+        for kind in ("assistant", "user"):
+            fx = Fixture(self.tmp)
+            fx.midstream = [{"type": kind, "session_id": fx.session, "message": "text"}]
+            with self.assertRaises(ValueError, msg=kind):
+                fx.score()
+        fx = Fixture(self.tmp)
+        fx.midstream = [{"type": "assistant", "session_id": fx.session}]   # no message at all: as before
+        self.assertTrue(fx.score()[2]["probe_corroborated"])
 
     def test_missing_result_file(self):
         self.fx.result_file = None

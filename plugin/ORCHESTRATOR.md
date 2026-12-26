@@ -33,13 +33,13 @@ you know it. Use one file per WO, and keep it outside the target repository.
 Start one fresh PL process per Work Order from the Orchestrator's root session, and never resume or reuse a session:
 
 ```sh
-# ENGINE is the absolute path of the engine checkout
+# ENGINE, ROOT and WORKTREES are absolute paths: ENGINE is the engine checkout; ROOT and WORKTREES as in the Work Order
 d=$(mktemp -d) && cd "$d" && env -i HOME=/root USER=root LOGNAME=root SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin LC_ALL=C \
   FORGE_ALLOW_ROOT=1 DISABLE_AUTOUPDATER=1 GIT_OPTIONAL_LOCKS=0 PYTHONDONTWRITEBYTECODE=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 \
   BASH_DEFAULT_TIMEOUT_MS=2400000 BASH_MAX_TIMEOUT_MS=2400000 \
   /usr/local/bin/claude -p \
-  --plugin-dir "$ENGINE/plugin" \
-  --add-dir "$ROOT" --add-dir "$WORKTREES" \
+  --plugin-dir "${ENGINE:?}/plugin" \
+  --add-dir "${ROOT:?}" --add-dir "${WORKTREES:?}" \
   --allowedTools "Bash Read Write Edit Glob Grep" \
   --output-format json \
   "/forgev2:deliver /path/to/WO-123.md" < /dev/null
@@ -76,7 +76,7 @@ API-equivalent figure, not necessarily a separate charge on a subscription.
 
 | Status | Meaning | Orchestrator action |
 | --- | --- | --- |
-| `DELIVERED` | All three reviewers passed the final candidate on `forge/<WO>` | Report the branch and PR to the Product Owner for merge. Never merge it yourself |
+| `DELIVERED` | All three reviewers passed the final candidate on `forge/<WO>` | Report the candidate (branch `forge/<WO>`, its SHA and the seal digest) to the Product Owner. Nothing is pushed until the publication gate below. Never merge it yourself |
 | `ESCALATED` | The loop stopped: no progress, INCONCLUSIVE twice, or 4 executions | Read the open findings, then either issue a new, narrower WO or ask the Product Owner |
 | `BLOCKED` | A precondition failed: identity, WO fields, scope, or a permission | Fix the named precondition if it is within your authority, otherwise ask the Product Owner |
 
@@ -91,7 +91,7 @@ Paste this into the Orchestrator's role or skill file:
 > `plugin/ORCHESTRATOR.md` (one process per WO; never reuse a session). Parse
 > stdout as JSON and validate it as in `ORCHESTRATOR.md` section 3; anything
 > that fails validation is BLOCKED. Then act on the status:
-> `DELIVERED` - report the branch/PR to the Product Owner for merge.
+> `DELIVERED` - report the candidate SHA and seal digest to the Product Owner; publish only with `forge-publish` under the Product Owner's gate.
 > `ESCALATED` - read the open findings; either issue a new, narrower WO or ask the Product Owner.
 > `BLOCKED` - fix the named precondition if it is within your authority, otherwise ask the Product Owner.
 > Do not edit ForgeV2's ledger or branches yourself.
