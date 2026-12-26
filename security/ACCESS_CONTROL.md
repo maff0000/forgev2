@@ -1,5 +1,7 @@
 # ForgeV2 — Access Control and Security Decision Record
 
+> **Superseded for internal development by FV2-D026 (2026-12-08).** The service-account separation described below is not required and is not part of installation. This file is kept unchanged as the record of that earlier design and of what was actually set up.
+
 **State:** Living security record — initial administrative identities and scoped filesystem controls **IMPLEMENTED AND INDEPENDENTLY VERIFIED**; engineering runtime and delivery approval **PENDING**
 **Updated:** 2026-10-25
 **Governing framework:** FOUNDRY `aee86185aac6aa0d2ab7a243138c423292af191a`

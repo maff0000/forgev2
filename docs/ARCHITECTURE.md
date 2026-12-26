@@ -18,7 +18,7 @@ refuse-to-proceed check, not an assumption baked into step 1. Full doctrine
 in `.claude/skills/forge/SKILL.md#0-pl-startup-gate--verify-before-touching-anything`;
 the runnable check is `ops/pl-startup-gate`, which depends on nothing but
 `git` so it works identically whether the PL is this household's Claude
-Code, Trinity acting as PL-sponsor, or a human engineer running Forge cold
+Code, another agent acting as PL-sponsor, or a human engineer running Forge cold
 on their own machine against a project Forge has never seen. A missing
 piece is a product-authority gap the PL hands back, never one it papers
 over.
