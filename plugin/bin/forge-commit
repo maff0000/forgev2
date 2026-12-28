@@ -54,6 +54,23 @@ def main():
             raise F.ForgeError("gitleaks reported a likely secret; nothing was committed")
         F.wgit(d, "-c", f"core.hooksPath={os.path.join(d['common_dir'], 'hooks')}", "commit", "-q", "-m", o.message)
         head = F.wgit(d, "rev-parse", "HEAD")
+        # The branch must have gained exactly one commit, whose only parent is the anchor, and when an
+        # identity is recorded for the Work Order that commit carries it: a hook in the PL-owned Git
+        # directory can amend the commit or add others. A rewrite that keeps the identity, or any
+        # rewrite when none is recorded, is not detected here.
+        if F.wgit(d, "rev-list", "--parents", "-1", head).split() != [head, anchor]:
+            raise F.ForgeError("the branch did not gain exactly one commit on the previous candidate (a hook in "
+                               "the Git directory can add or rewrite commits); nothing is recorded as a "
+                               "candidate and the Work Order must be BLOCKED")
+        ident = d.get("identity")
+        if ident:
+            who = f"{ident['name']} <{ident['email']}>"
+            raw = F.wgit(d, "cat-file", "commit", head).split("\n\n", 1)[0].splitlines()
+            by = [ln.rsplit(" ", 2)[0] for ln in raw if ln.startswith(("author ", "committer "))]
+            if by != [f"author {who}", f"committer {who}"]:
+                raise F.ForgeError("the commit does not carry the identity recorded for this Work Order (a hook "
+                                   "in the Git directory can rewrite a commit); it is not a candidate and the "
+                                   "Work Order must be BLOCKED")
         d["candidate"] = head
         d["events"].append({"t": F.now(), "type": "candidate", "sha": head, "round": d["round"]})
         F.emit({"candidate": head, "round": d["round"], "decision": F.decide(d)[0], "needs_review": F.needs_review(d)})

@@ -31,21 +31,31 @@ def main():
     target_root, wt_parent = F.validate_project_target(o.host, o.root, o.worktrees)
     facts = F.check_repo(target_root, o.repo, o.known_commit)
     root = facts["root"]
-    for ident in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
-        if F.git_run("var", ident, cwd=root).returncode:
-            raise F.ForgeError("this account has no Git author identity; set user.name and user.email "
-                               "for it before starting a Work Order (INSTALL.md)")
     branch = f"forge/{o.wo}"
     wt = os.path.join(wt_parent, o.wo)
     ledger = F.ledger_path(root, o.wo)
+    identity = None
+
+    def need_account_identity():
+        for ident in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
+            if F.git_run("var", ident, cwd=root).returncode:
+                raise F.ForgeError("this account has no Git author identity; name one for delivery commits in "
+                                   f"{F.IDENTITY_FILE}, or set user.name and user.email for the account, before "
+                                   "starting a Work Order (INSTALL.md)")
+
     if os.path.exists(ledger):
         with F.locked_ledger(ledger, write=False) as d:
+            if not d.get("identity"):  # a resume uses the identity recorded at the start; the file is not read
+                need_account_identity()
             if (d["repo"], d["root"], d["worktree"], d["wo"], d.get("host")) != (facts["repo"], root, wt, o.wo, o.host.lower()):
                 raise F.ForgeError("existing ledger belongs to a different repository or worktree")
             if not os.path.isdir(wt):
                 raise F.ForgeError(f"ledger exists but worktree {wt} is missing; use a new Work Order id")
         resumed = True
     else:
+        identity = F.configured_identity()  # None: the invoking account's own identity, as before
+        if identity is None:
+            need_account_identity()
         if os.path.lexists(wt):
             raise F.ForgeError(f"{wt} exists but has no ForgeV2 ledger; refusing to reuse it")
         base_sha = F.git("rev-parse", "--verify", f"{o.base}^{{commit}}", cwd=root)
@@ -77,6 +87,8 @@ def main():
             F._private_dir(p)
         d = F.new_ledger(o.wo, facts, wt, git_dir, branch, o.base, base_sha, o.known_commit, scratch, records)
         d["host"] = o.host.lower()
+        if identity:
+            d["identity"] = identity  # fixed for the whole Work Order
         # Read-only snapshot of the engine checkout running this plugin (detection, not enforcement).
         d["engine_integrity_start"] = F.engine_snapshot()
         if root_override:
@@ -96,7 +108,8 @@ def main():
         F.emit({"resumed": resumed, "host": o.host.lower(), "worktree": wt, "branch": branch, "ledger": ledger,
                 "session_bound": bool(session), "counts": d["counts"], "limit": F.LIMIT,
                 "scratch": d["scratch"], "records": d["records"], "base_sha": d["base_sha"], "candidate": d["candidate"],
-                "decision": F.decide(d)[0], "root_override": root_override})
+                "decision": F.decide(d)[0], "root_override": root_override,
+                "identity": (lambda i: f"{i['name']} <{i['email']}>" if i else None)(d.get("identity"))})
 
 
 if __name__ == "__main__":
