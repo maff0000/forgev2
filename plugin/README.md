@@ -11,7 +11,7 @@ and owns all Git operations. Each of the four specialists runs as a fresh, separ
 | `skills/deliver` | PL procedure: intake, identity gate, delivery loop, report |
 | `roles/engineer.md` | Implements and tests the change in the WO worktree; no Git writes |
 | `roles/auditor.md`, `tester.md`, `devsecops.md` | Fresh, independent reviews of a committed candidate |
-| `bin/forge-start` | Repository identity gate, `forge/<WO>` worktree and scratch directory, ledger |
+| `bin/forge-start` | Repository identity gate, `forge/<WO>` worktree, scratch area (one directory per role), ledger |
 | `bin/forge-dispatch` | Counts a dispatch, runs the specialist in a sandboxed Claude process, keeps its output |
 | `bin/forge-ledger` | Records results, computes the next step, closes the WO |
 | `bin/forge-commit` | gitleaks-gated PL commit that sets the review candidate; never commits a delivery record |
@@ -89,13 +89,13 @@ process with a fresh, empty HOME, started by `forge-dispatch` with fixed setting
 - Commands run in Claude Code's sandbox (bubblewrap, seccomp and a network proxy).
   If the sandbox cannot start, the run stops; nothing runs unsandboxed.
 - File tools (Read/Grep/Glob/Edit/Write) are limited by permission rules on the
-  same paths, enforced by Claude Code. The specialist starts in the scratch
-  directory, not in the repository.
+  same paths, enforced by Claude Code. The specialist starts in its own
+  directory inside the scratch area, not in the repository.
 
 | Specialist access (commands and file tools) | Engineer | Auditor, Tester, DevSecOps |
 | --- | --- | --- |
 | Worktree | read, write (not `.git` or `.forge`) | read only |
-| Scratch directory | read, write | read, write |
+| Scratch area (every role's directory in it) | read, write | read, write |
 | Worktree and common Git directories (refs, objects, hooks, config) | read only | read only |
 | PL home: Claude login, Git credentials, ledger, records, Claude config | no access | no access |
 | Other processes (including the PL's environment and memory) | not visible (own `/proc`) | not visible |
@@ -157,7 +157,11 @@ checks are pattern-based; it is not a security boundary.
   commands are offline. It can read the worktree, the project checkout and
   anything else the account can read outside the denied paths (as root, nearly
   everything), and it reports text back to the PL.
-- All specialists share the scratch directory.
+- Each specialist starts in a directory of its own inside the Work Order's scratch area, so that
+  reviewers running at the same time do not overwrite each other's files. This is a default
+  location, not a boundary: every specialist can still read and write the whole scratch area.
+  A specialist can replace another role's directory with a non-directory; that role's next
+  dispatch is refused, recorded `void` and counted, and the Work Order ends `ESCALATED`.
 - The PL is a Claude session reading text written by specialists (diffs,
   reports). Its tools bound what it can do, but prompt injection into the PL is
   not prevented.
@@ -167,7 +171,7 @@ checks are pattern-based; it is not a security boundary.
 | Property | Status |
 | --- | --- |
 | PL-tool gates (identity, ledger, dispatch, commit, push, secrets) | Tested: `tests/test_forgev2.py` |
-| Specialist sandbox (commands, file tools, fail-closed start) for the Engineer, Auditor, Tester and DevSecOps | Test: `tests/host/sandbox-boundary.sh` (PASS, FAIL or NOT RUN per check). As root, on one development machine: host run 2 of 2026-12-26 passed with no FAIL and no NOT RUN (`docs/evidence/ENGINE-SANDBOX-TEST-001.md`, "Host runs"). Verified per machine and Claude Code version |
+| Specialist sandbox (commands, file tools, fail-closed start) for the Engineer, Auditor, Tester and DevSecOps | Test: `tests/host/sandbox-boundary.sh` (PASS, FAIL or NOT RUN per check). As root, on one development machine: host run 2 of 2026-12-26 passed with no FAIL and no NOT RUN at engine `4d8cfbf2` (`docs/evidence/ENGINE-SANDBOX-TEST-001.md`, "Host runs"). Verified per machine, engine revision and Claude Code version: a later revision that changes the engine is a new pair (FV2-D027) and has not been run |
 | Delivery with sandboxed specialists | As root, on one development machine: one synthetic Work Order delivered at engine `4d8cfbf2` (`docs/evidence/ROOT-PROFILE-VERIFICATION-001.md`). Under a non-root account, live runs at an earlier engine version: `docs/evidence/FORGEV2-PLUGIN-BUILD-001.md`. Publication (`forge-publish`) exercised by fixture tests only |
 | Access by external engineers | **Not assessed** |
 

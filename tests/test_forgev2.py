@@ -13,6 +13,7 @@ import os
 import random
 import shutil
 import socket
+import stat
 import string
 import subprocess
 import sys
@@ -56,7 +57,7 @@ role = os.environ["FORGE_ROLE"]
 wt = json.loads(sys.argv[sys.argv.index("--settings") + 1])["sandbox"]["filesystem"]["denyWrite"][0][:-len("/.git")]
 d = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "fake")
 open(os.path.join(d, role + ".prompt"), "wb").write(sys.stdin.buffer.read())
-json.dump({"argv": sys.argv[1:], "env": dict(os.environ)}, open(os.path.join(d, role + ".argv.json"), "w"))
+json.dump({"argv": sys.argv[1:], "env": dict(os.environ), "cwd": os.getcwd()}, open(os.path.join(d, role + ".argv.json"), "w"))
 def get(ext, default):
     p = os.path.join(d, role + ext)
     return open(p).read() if os.path.exists(p) else default
@@ -675,9 +676,25 @@ class Dispatch(Base):
         spawn = [e for e in d["events"] if e["type"] == "spawn"][-1]
         self.assertEqual(spawn["via"], "forge-dispatch")
         self.assertIn("claude", spawn)  # a non-standard Claude binary is visible in the record
-        argv = load(os.path.join(self.fake, "engineer.argv.json"))["argv"]
+        ran = load(os.path.join(self.fake, "engineer.argv.json"))
+        argv = ran["argv"]
         settings = json.loads(argv[argv.index("--settings") + 1])
         self.assertTrue(settings["sandbox"]["enabled"] and settings["sandbox"]["failIfUnavailable"])
+        self.assertEqual(ran["cwd"], os.path.realpath(os.path.join(self.scratch, "engineer")))  # its own directory
+
+    def test_a_link_planted_as_a_roles_directory_is_a_void_and_nothing_starts(self):
+        self.fake_report("engineer", "STATUS: completed")
+        own = os.path.join(self.scratch, "engineer")
+        os.rmdir(own)
+        os.symlink(self.wt, own)
+        r = self.dispatch("engineer")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("NO RESULT", r.stdout)
+        self.assertIn("is not a directory", r.stdout)
+        self.assertFalse(os.path.exists(os.path.join(self.fake, "engineer.prompt")))  # the fake Claude never ran
+        d = load(self.ledger)
+        self.assertEqual([e["exit"] for e in d["events"] if e["type"] == "dispatched"], [127])
+        self.assertEqual([e["outcome"] for e in d["events"] if e["type"] == "result"], ["void"])
 
     def test_failed_run_is_recorded_void(self):
         self.fake_report("engineer", "STATUS: completed", exit_code=3)
@@ -774,8 +791,45 @@ class Sandbox(Base):
 
     def build(self, role):
         argv, env, cwd = F.specialist_command(self.d, role, self.home)
-        self.assertEqual(cwd, self.scratch)  # never start inside the repository
+        self.assertEqual(cwd, os.path.join(self.scratch, role))  # its own directory, never inside the repository
         return argv, env, json.loads(argv[argv.index("--settings") + 1])
+
+    def test_each_role_starts_in_a_directory_of_its_own(self):
+        """forge-start makes one directory per role in the scratch area; each specialist starts in
+        its own and is told that one. The sandbox paths are unchanged: a default location, not a rule."""
+        seen = set()
+        for role in F.ROLES:
+            argv, _, cwd = F.specialist_command(self.d, role, self.home)
+            self.assertTrue(os.path.isdir(cwd) and not os.path.islink(cwd), role)
+            self.assertEqual(stat.S_IMODE(os.stat(cwd).st_mode), 0o700, role)
+            system = argv[argv.index("--append-system-prompt") + 1]
+            self.assertIn(f"scratch directory {cwd} ", system)
+            self.assertNotIn(f"scratch directory {self.scratch} ", system)
+            settings = json.loads(argv[argv.index("--settings") + 1])
+            self.assertIn(self.scratch, settings["sandbox"]["filesystem"]["allowWrite"], role)
+            seen.add(cwd)
+        self.assertEqual(len(seen), len(F.ROLES))
+        self.assertEqual(sorted(os.listdir(self.scratch)), sorted(F.ROLES))
+
+    def test_a_missing_role_directory_is_made_and_a_planted_link_is_refused(self):
+        own = os.path.join(self.scratch, "auditor")
+        os.rmdir(own)  # a Work Order started by an engine that made no role directories
+        fd = F.open_role_scratch(self.d, "auditor")
+        try:
+            self.assertTrue(os.path.samefile(f"/proc/self/fd/{fd}", own))
+            # the opened directory, not the path, is what a process is started in
+            os.rename(own, own + ".moved")
+            os.symlink(self.wt, own)
+            r = subprocess.run(["/bin/pwd", "-P"], cwd=f"/proc/self/fd/{fd}", capture_output=True, text=True,
+                               pass_fds=(fd,))
+            self.assertEqual(r.stdout.strip(), os.path.realpath(own + ".moved"))
+        finally:
+            os.close(fd)
+        self.assertRaises(F.ForgeError, F.open_role_scratch, self.d, "auditor")  # the planted link
+        os.remove(own)
+        with open(own, "w") as f:
+            f.write("x")
+        self.assertRaises(F.ForgeError, F.open_role_scratch, self.d, "auditor")  # a file
 
     def test_sandbox_is_mandatory_and_offline(self):
         for role in F.ROLES:
