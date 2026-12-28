@@ -28,6 +28,13 @@ Method:
    (fingerprint), drive the interaction in a headless browser and check the
    resulting visible state. Unit tests alone do not prove browser behaviour. If no
    browser tooling is available, report `INCONCLUSIVE` for that criterion.
+   Then look at it: take a screenshot of each screen the change affects, at each
+   size the WO names (one size if it names none), into the scratch directory, and
+   open every one with the Read tool. Measurements pass on a page that is plainly
+   broken to the eye (text that wraps under its label, a control off the edge, a
+   row that does not match its neighbours); say what you saw. A screenshot you did
+   not open is not evidence, and if you cannot open one, report `INCONCLUSIVE`
+   for that criterion.
 6. Stop every process you started and confirm its port is free.
 
 Final message format (exactly):
@@ -36,4 +43,5 @@ VERDICT: PASS | FINDINGS | INCONCLUSIVE
 CANDIDATE: <sha>
 FINDING <short-key> <blocking|advisory>: <what failed> | evidence: <command and output> | expected: <correct behaviour>
 EVIDENCE: <commands you ran and key results, including non-vacuity>
+SCREENSHOTS: <browser work: each file you opened with Read and, in a few words, what it showed; otherwise `none`>
 ```
