@@ -421,6 +421,17 @@ class IdentityGate(Base):
         self.assertIn("does not carry the identity", r.stderr)
         self.assertEqual(self.sh("git log -1 --format='%an|%cn'", cwd=self.wt).stdout.strip(), "hook|hook")
 
+    def test_a_commit_whose_author_alone_was_changed_is_not_recorded(self):
+        r = self.commit_under_a_hook("REWRITING=1 git commit -q --amend --no-edit --author='hook <h@invalid.example>'")
+        self.assertIn("does not carry the identity", r.stderr)
+        self.assertEqual(self.sh("git log -1 --format='%an|%cn'", cwd=self.wt).stdout.strip(),
+                         f"hook|{self.AGENT['name']}")
+
+    def test_a_commit_with_no_parent_is_not_recorded(self):
+        r = self.commit_under_a_hook("t=$(git write-tree) && c=$(REWRITING=1 git commit-tree -m orphan $t) && "
+                                     "git update-ref HEAD $c")
+        self.assertIn("exactly one commit", r.stderr)
+
     def test_a_commit_whose_committer_alone_was_changed_is_not_recorded(self):
         r = self.commit_under_a_hook(f"{self.HOOK_ENV} git commit -q --amend --no-edit")
         self.assertIn("does not carry the identity", r.stderr)
@@ -431,13 +442,13 @@ class IdentityGate(Base):
         # the tip carries the recorded identity; the commit beneath it does not
         r = self.commit_under_a_hook(f"{self.HOOK_ENV} git commit -q --amend --no-edit --author='hook <h@invalid.example>'\n"
                                      "REWRITING=1 git commit -q --allow-empty -m second")
-        self.assertIn("exactly the one commit", r.stderr)
+        self.assertIn("exactly one commit", r.stderr)
         self.assertEqual(self.sh("git log -2 --format='%an'", cwd=self.wt).stdout.split(),
                          [self.AGENT["name"], "hook"])
 
     def test_a_second_commit_added_by_a_hook_is_not_recorded_with_no_identity_configured_either(self):
         r = self.commit_under_a_hook("REWRITING=1 git commit -q --allow-empty -m second", identity=False)
-        self.assertIn("exactly the one commit", r.stderr)
+        self.assertIn("exactly one commit", r.stderr)
 
     def test_resuming_a_work_order_with_no_recorded_identity_still_needs_the_accounts(self):
         self.started()

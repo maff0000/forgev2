@@ -133,9 +133,10 @@ sets: its proxy password (the proxy allows no hosts) and its session-inbox token
   identity Git records exactly as written is accepted. Without the file the account's identity
   is used and the ledger holds none. Under a root PL this keeps a person's name off delivery
   commits by default; it is not a boundary: `FORGE_IDENTITY_FILE` can name another file or, set
-  empty, none (the ledger shows which). A hook in the PL-owned Git directory can still rewrite
-  the commit or add commits beside it; `forge-commit` then records no candidate, whether or not
-  an identity is configured.
+  empty, none (the ledger shows which). A hook in the PL-owned Git directory can still add
+  commits or rewrite the one `forge-commit` made. No candidate is recorded unless the branch
+  gains exactly one commit and, when an identity is configured, that commit carries it. A
+  rewrite that keeps the identity, or any rewrite when none is configured, is not detected.
 - **Ledger:** results bound to dispatches and candidates; a `pass`/`completed`
   only if the specialist reported it; the 4-execution limit and escalations are
   binding; a closed Work Order cannot change.

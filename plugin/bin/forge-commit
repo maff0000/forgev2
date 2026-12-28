@@ -54,12 +54,14 @@ def main():
             raise F.ForgeError("gitleaks reported a likely secret; nothing was committed")
         F.wgit(d, "-c", f"core.hooksPath={os.path.join(d['common_dir'], 'hooks')}", "commit", "-q", "-m", o.message)
         head = F.wgit(d, "rev-parse", "HEAD")
-        # Exactly the one commit made here may stand on the anchor, and it carries the identity recorded
-        # for the Work Order: a hook in the PL-owned Git directory can amend it or add commits beside it.
-        if F.wgit(d, "rev-list", f"{anchor}..{head}").split() != [head]:
-            raise F.ForgeError("the branch does not end in exactly the one commit made here (a hook in the Git "
-                               "directory can add or rewrite commits); nothing is recorded as a candidate and "
-                               "the Work Order must be BLOCKED")
+        # The branch must have gained exactly one commit, whose only parent is the anchor, and when an
+        # identity is recorded for the Work Order that commit carries it: a hook in the PL-owned Git
+        # directory can amend the commit or add others. A rewrite that keeps the identity, or any
+        # rewrite when none is recorded, is not detected here.
+        if F.wgit(d, "rev-list", "--parents", "-1", head).split() != [head, anchor]:
+            raise F.ForgeError("the branch did not gain exactly one commit on the previous candidate (a hook in "
+                               "the Git directory can add or rewrite commits); nothing is recorded as a "
+                               "candidate and the Work Order must be BLOCKED")
         ident = d.get("identity")
         if ident:
             who = f"{ident['name']} <{ident['email']}>"
