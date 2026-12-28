@@ -874,18 +874,21 @@ def role_scratch(d, role):
     return os.path.join(d["scratch"], role)
 
 
-def ensure_role_scratch(d, role):
-    """Create the role's directory if it is missing (a Work Order started by an older engine) and
-    refuse anything that is not a real directory: the Engineer can write in the scratch area and
-    could leave a link there for a reviewer to start in."""
+def open_role_scratch(d, role):
+    """Open the role's directory for a specialist to start in, and return the descriptor. It is
+    made if missing (a Work Order started by an older engine). Anything that is not a real
+    directory is refused: every specialist can write in the scratch area and could leave a link
+    there for another to start in. The caller starts the process in the opened directory itself
+    (`/proc/self/fd/<n>`), not in the path, so that a swap after this check changes nothing."""
     own = role_scratch(d, role)
     try:
         os.mkdir(own, 0o700)
     except FileExistsError:
         pass
-    if not stat.S_ISDIR(os.lstat(own).st_mode):
+    try:
+        return os.open(own, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError:
         raise ForgeError(f"{own} is not a directory; no specialist starts there")
-    return own
 
 
 def specialist_command(d, role, home, exe=CLAUDE):

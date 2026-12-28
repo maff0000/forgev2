@@ -57,7 +57,7 @@ role = os.environ["FORGE_ROLE"]
 wt = json.loads(sys.argv[sys.argv.index("--settings") + 1])["sandbox"]["filesystem"]["denyWrite"][0][:-len("/.git")]
 d = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "fake")
 open(os.path.join(d, role + ".prompt"), "wb").write(sys.stdin.buffer.read())
-json.dump({"argv": sys.argv[1:], "env": dict(os.environ)}, open(os.path.join(d, role + ".argv.json"), "w"))
+json.dump({"argv": sys.argv[1:], "env": dict(os.environ), "cwd": os.getcwd()}, open(os.path.join(d, role + ".argv.json"), "w"))
 def get(ext, default):
     p = os.path.join(d, role + ext)
     return open(p).read() if os.path.exists(p) else default
@@ -676,9 +676,11 @@ class Dispatch(Base):
         spawn = [e for e in d["events"] if e["type"] == "spawn"][-1]
         self.assertEqual(spawn["via"], "forge-dispatch")
         self.assertIn("claude", spawn)  # a non-standard Claude binary is visible in the record
-        argv = load(os.path.join(self.fake, "engineer.argv.json"))["argv"]
+        ran = load(os.path.join(self.fake, "engineer.argv.json"))
+        argv = ran["argv"]
         settings = json.loads(argv[argv.index("--settings") + 1])
         self.assertTrue(settings["sandbox"]["enabled"] and settings["sandbox"]["failIfUnavailable"])
+        self.assertEqual(ran["cwd"], os.path.realpath(os.path.join(self.scratch, "engineer")))  # its own directory
 
     def test_a_link_planted_as_a_roles_directory_is_a_void_and_nothing_starts(self):
         self.fake_report("engineer", "STATUS: completed")
@@ -812,15 +814,22 @@ class Sandbox(Base):
     def test_a_missing_role_directory_is_made_and_a_planted_link_is_refused(self):
         own = os.path.join(self.scratch, "auditor")
         os.rmdir(own)  # a Work Order started by an engine that made no role directories
-        self.assertEqual(F.ensure_role_scratch(self.d, "auditor"), own)
-        self.assertTrue(os.path.isdir(own))
-        os.rmdir(own)
-        os.symlink(self.wt, own)  # the Engineer can write in the scratch area
-        self.assertRaises(F.ForgeError, F.ensure_role_scratch, self.d, "auditor")
+        fd = F.open_role_scratch(self.d, "auditor")
+        try:
+            self.assertTrue(os.path.samefile(f"/proc/self/fd/{fd}", own))
+            # the opened directory, not the path, is what a process is started in
+            os.rename(own, own + ".moved")
+            os.symlink(self.wt, own)
+            r = subprocess.run(["/bin/pwd", "-P"], cwd=f"/proc/self/fd/{fd}", capture_output=True, text=True,
+                               pass_fds=(fd,))
+            self.assertEqual(r.stdout.strip(), os.path.realpath(own + ".moved"))
+        finally:
+            os.close(fd)
+        self.assertRaises(F.ForgeError, F.open_role_scratch, self.d, "auditor")  # the planted link
         os.remove(own)
         with open(own, "w") as f:
             f.write("x")
-        self.assertRaises(F.ForgeError, F.ensure_role_scratch, self.d, "auditor")
+        self.assertRaises(F.ForgeError, F.open_role_scratch, self.d, "auditor")  # a file
 
     def test_sandbox_is_mandatory_and_offline(self):
         for role in F.ROLES:

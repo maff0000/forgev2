@@ -89,7 +89,8 @@ Give the three reviewers in one command so they run concurrently. A run can take
 many minutes: always call forge-dispatch with the Bash tool's maximum timeout. It
 prints each specialist's final message and keeps it, with the prompt, for the
 delivery record. A run that returns no usable result is recorded as `void`
-automatically; dispatch again if the decision still allows it.
+automatically; dispatch again if the decision still allows it. A void reading
+`is not a directory` repeats: close as `ESCALATED`.
 
 **Engineer prompt** contains: the worktree absolute path (and an instruction never
 to touch any other path), the requested change and acceptance criteria verbatim,
