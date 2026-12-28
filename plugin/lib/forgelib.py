@@ -96,10 +96,56 @@ def git(*args, cwd=None, check=True, env=None):
     return r.stdout.strip()
 
 
+IDENTITY_FILE = "/etc/forgev2/identity.json"
+_IDENT_NAME = re.compile(r"[^\x00-\x1f\x7f<>]{1,100}")
+_IDENT_EMAIL = re.compile(r"[^\x00-\x20\x7f<>@]{1,100}@[^\x00-\x20\x7f<>@]{1,150}")
+
+
+def configured_identity():
+    """The author and committer of delivery commits, when the installation names one: a JSON
+    file `{"name": ..., "email": ...}` at IDENTITY_FILE (or at FORGE_IDENTITY_FILE; the path used
+    is recorded with it). Returns None when there is no such file, or when FORGE_IDENTITY_FILE is
+    set and empty: the invoking account's Git identity is then used, as before, and the ledger
+    holds no identity, which whoever publishes can see. The file and its directory must belong to root or to the
+    invoking account and not be writable by anyone else, and the file must not be a link.
+    Under a root PL this keeps a mistake out; it is not a boundary against the PL."""
+    named = os.environ.get("FORGE_IDENTITY_FILE")
+    if named == "":  # set and empty: no configured identity, whatever the installation has
+        return None
+    path = os.path.abspath(named or IDENTITY_FILE)
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        if named:
+            raise ForgeError(f"FORGE_IDENTITY_FILE names {path}, which does not exist")
+        return None
+    if not stat.S_ISREG(st.st_mode):
+        raise ForgeError(f"{path} must be a regular file, not a link")
+    for q, s in ((path, st), (os.path.dirname(path), os.stat(os.path.dirname(path)))):
+        if s.st_uid not in (0, os.geteuid()) or s.st_mode & 0o022:
+            raise ForgeError(f"{q} must belong to root or this account and not be group/world-writable")
+    try:
+        with open(path, encoding="utf-8") as f:
+            j = json.loads(f.read(4096))
+    except (OSError, ValueError) as e:
+        raise ForgeError(f"{path} is not readable JSON: {e}")
+    if not isinstance(j, dict) or set(j) != {"name", "email"} or not all(isinstance(v, str) for v in j.values()):
+        raise ForgeError(f'{path} must hold exactly {{"name": "...", "email": "..."}}')
+    if not _IDENT_NAME.fullmatch(j["name"]) or j["name"] != j["name"].strip() or not _IDENT_EMAIL.fullmatch(j["email"]):
+        raise ForgeError(f"{path}: the name or the email is not usable as a Git identity")
+    return {"name": j["name"], "email": j["email"], "source": path}
+
+
 def wt_env(d):
     """Git environment for a Work Order worktree. The worktree's own `.git` pointer
-    file is never trusted: the PL-recorded Git directory is named explicitly."""
-    return {"GIT_DIR": d["git_dir"], "GIT_WORK_TREE": d["worktree"]}
+    file is never trusted: the PL-recorded Git directory is named explicitly. When the Work
+    Order was started with a configured identity, every commit in it carries that one."""
+    env = {"GIT_DIR": d["git_dir"], "GIT_WORK_TREE": d["worktree"]}
+    ident = d.get("identity")
+    if ident:
+        env.update(GIT_AUTHOR_NAME=ident["name"], GIT_AUTHOR_EMAIL=ident["email"],
+                   GIT_COMMITTER_NAME=ident["name"], GIT_COMMITTER_EMAIL=ident["email"])
+    return env
 
 
 def wgit(d, *args, check=True):

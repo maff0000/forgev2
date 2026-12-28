@@ -84,6 +84,7 @@ class Base(unittest.TestCase):
         self.env = dict(os.environ, HOME=self.tmp, FORGE_STATE_DIR=os.path.join(self.tmp, "state"),
                         FORGE_CLAUDE=os.path.join(self.tmp, "fake-claude"), FAKE_DIR=self.fake,
                         CLAUDE_CODE_SESSION_ID=SESSION, GIT_CONFIG_NOSYSTEM="1", FORGE_ALLOW_ROOT="1",
+                        FORGE_IDENTITY_FILE="",  # no configured identity, whatever this machine has installed
                         GIT_ALLOW_PROTOCOL="file", GIT_TERMINAL_PROMPT="0",
                         GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@invalid.example",
                         GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@invalid.example",
@@ -338,6 +339,83 @@ class IdentityGate(Base):
         with open(os.path.join(self.tmp, ".gitconfig"), "a") as f:
             f.write("\tname = t\n\temail = t@invalid.example\n")
         self.assertEqual(self.start(env=env).returncode, 0)
+
+    def test_an_account_with_no_identity_can_start_when_the_installation_names_one(self):
+        env = {k: v for k, v in self.env.items() if not k.startswith(("GIT_AUTHOR_", "GIT_COMMITTER_"))}
+        with open(os.path.join(self.tmp, ".gitconfig"), "w") as f:
+            f.write("[user]\n\tuseConfigOnly = true\n")
+        r = self.start(env=dict(env, FORGE_IDENTITY_FILE=self.identity_file()))
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    AGENT = {"name": "forge-agent[bot]", "email": "1+forge-agent[bot]@users.noreply.invalid.example"}
+
+    def identity_file(self, text=None, mode=0o644, name="identity.json"):
+        p = os.path.join(self.tmp, name)
+        with open(p, "w") as f:
+            f.write(json.dumps(self.AGENT) if text is None else text)
+        os.chmod(p, mode)
+        return p
+
+    def test_without_an_identity_file_the_accounts_identity_is_used_and_none_is_recorded(self):
+        self.need_gitleaks()
+        info = self.started()
+        self.assertIsNone(info["identity"])
+        self.assertNotIn("identity", load(self.ledger))
+        self.engineer("x = 1\n")
+        self.assertEqual(self.commit().returncode, 0)
+        self.assertEqual(self.sh("git log -1 --format='%an <%ae>|%cn <%ce>'", cwd=self.wt).stdout.strip(),
+                         "t <t@invalid.example>|t <t@invalid.example>")
+
+    def test_a_configured_identity_is_recorded_and_every_commit_carries_it(self):
+        self.need_gitleaks()
+        p = self.identity_file()
+        who = f"{self.AGENT['name']} <{self.AGENT['email']}>"
+        r = self.start("--known-commit", self.base, env=dict(self.env, FORGE_IDENTITY_FILE=p))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        info = json.loads(r.stdout)
+        self.wt, self.ledger, self.scratch, self.records = info["worktree"], info["ledger"], info["scratch"], info["records"]
+        self.assertEqual(info["identity"], who)
+        self.assertEqual(load(self.ledger)["identity"], dict(self.AGENT, source=p))
+        self.engineer("x = 1\n")
+        self.assertEqual(self.commit().returncode, 0)  # run with the account's identity ("t") in its environment
+        self.assertEqual(self.sh("git log -1 --format='%an <%ae>|%cn <%ce>'", cwd=self.wt).stdout.strip(),
+                         f"{who}|{who}")
+        os.remove(p)  # fixed at the start: a resume does not read the file again
+        r = self.start("--known-commit", self.base)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((json.loads(r.stdout)["resumed"], json.loads(r.stdout)["identity"]), (True, who))
+
+    def test_an_unusable_identity_file_is_refused_before_any_change(self):
+        good = json.dumps(self.AGENT)
+        link = os.path.join(self.tmp, "link.json")
+        os.symlink(self.identity_file(name="real.json"), link)
+        loose = os.path.join(self.tmp, "loose")
+        os.mkdir(loose)
+        os.chmod(loose, 0o777)
+        with open(os.path.join(loose, "identity.json"), "w") as f:
+            f.write(good)
+        cases = [
+            (os.path.join(self.tmp, "absent.json"), "does not exist"),
+            (link, "not a link"),
+            (self.identity_file(mode=0o664, name="group.json"), "group/world-writable"),
+            (os.path.join(loose, "identity.json"), "group/world-writable"),
+            (self.identity_file("not json", name="bad.json"), "not readable JSON"),
+            (self.identity_file('["a", "b"]', name="list.json"), "must hold exactly"),
+            (self.identity_file(json.dumps(dict(self.AGENT, role="x")), name="extra.json"), "must hold exactly"),
+            (self.identity_file(json.dumps({"name": "a", "email": 1}), name="type.json"), "must hold exactly"),
+            (self.identity_file(json.dumps({"name": "a\nb", "email": "a@b"}), name="nl.json"), "not usable"),
+            (self.identity_file(json.dumps({"name": " a", "email": "a@b"}), name="sp.json"), "not usable"),
+            (self.identity_file(json.dumps({"name": "a", "email": "a<b@c"}), name="lt.json"), "not usable"),
+            (self.identity_file(json.dumps({"name": "a", "email": "no-at-sign"}), name="at.json"), "not usable"),
+            (self.identity_file(json.dumps({"name": "", "email": "a@b"}), name="empty.json"), "not usable"),
+        ]
+        for path, why in cases:
+            r = self.start(env=dict(self.env, FORGE_IDENTITY_FILE=path))
+            self.assertEqual(r.returncode, 1, path)
+            self.assertIn("REJECTED", r.stderr, path)
+            self.assertIn(why, r.stderr, path)
+            self.assertEqual(self.sh("git branch --list 'forge/*'", cwd=self.root).stdout.strip(), "", path)
+            self.assertFalse(os.path.exists(os.path.join(self.tmp, "src", "worktrees")), path)
 
     def test_rejects_lookalike_remote(self):
         self.sh("git remote set-url origin https://github.com.evil.example/fixture-owner/calc.git", cwd=self.root)

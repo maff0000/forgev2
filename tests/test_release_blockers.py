@@ -517,7 +517,7 @@ class FreshEngine(Base):
         os.makedirs(os.path.join(self.tmp, "cfg"))
         keep = ("HOME", "FORGE_STATE_DIR", "FORGE_CLAUDE", "FAKE_DIR", "CLAUDE_CODE_SESSION_ID", "FORGE_ALLOW_ROOT",
                 "GIT_CONFIG_NOSYSTEM", "GIT_ALLOW_PROTOCOL", "GIT_TERMINAL_PROMPT", "GIT_AUTHOR_NAME",
-                "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "TMPDIR")
+                "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "TMPDIR", "FORGE_IDENTITY_FILE")
         self.clean = {k: self.env[k] for k in keep if k in self.env}  # no PYTHON* variable at all
         self.clean.update(PATH="/usr/local/bin:/usr/bin:/bin", CLAUDE_CONFIG_DIR=os.path.join(self.tmp, "cfg"))
         self.assertFalse(any(k.startswith("PYTHON") for k in self.clean))

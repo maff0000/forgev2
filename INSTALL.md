@@ -24,8 +24,13 @@ ForgeV2 is an internal engineering tool (FV2-D026). The Orchestrator, the PL and
 apt-get install bubblewrap socat
 # 2. A root-owned copy of the verified Claude Code binary already installed for root
 install -o root -g root -m 0755 ~/.local/share/claude/versions/<version> /usr/local/bin/claude
-# 3. A Git author identity, if root has none (forge-start refuses to start without one)
-git config --global user.name "<name>"; git config --global user.email "<email>"
+# 3. The identity delivery commits carry: the agent's, named for the installation
+install -d -o root -g root -m 0755 /etc/forgev2
+printf '{"name": "%s", "email": "%s"}\n' "<agent name>" "<agent email>" > /etc/forgev2/identity.json
+chmod 0644 /etc/forgev2/identity.json
+#    Without that file delivery commits carry root's own Git identity (often a person's), and
+#    forge-start refuses to start if root has none:
+#    git config --global user.name "<name>"; git config --global user.email "<email>"
 ```
 
 Then place the engine checkout outside every project, and for each project a directory holding sibling `main` and `worktrees`, outside root's home. Start the PL with `FORGE_ALLOW_ROOT=1`, in a new empty directory, as [plugin/ORCHESTRATOR.md](plugin/ORCHESTRATOR.md) shows; the engine records `root_override` in the ledger. Root's user-level Claude settings, hooks, plugins and memory load into the PL session: check them before the first Work Order.
