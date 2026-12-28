@@ -97,7 +97,7 @@ def git(*args, cwd=None, check=True, env=None):
 
 
 IDENTITY_FILE = "/etc/forgev2/identity.json"
-_IDENT_BAD = "\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069<>"  # controls, line and direction marks
+_IDENT_BAD = "\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069<>"  # controls, line and direction marks
 _IDENT_NAME = re.compile(f"[^{_IDENT_BAD}]{{1,100}}")
 _IDENT_EMAIL = re.compile(f"[^{_IDENT_BAD} @]{{1,100}}@[^{_IDENT_BAD} @]{{1,150}}")
 
@@ -113,8 +113,10 @@ def _git_records_verbatim(name, email):
     env = {"GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": email,
            "GIT_COMMITTER_NAME": name, "GIT_COMMITTER_EMAIL": email}
     for var in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
-        r = git_run("var", var, env=env)
-        if r.returncode or not r.stdout.startswith(f"{name} <{email}> "):
+        r = git_run("var", var, cwd="/", env=env)
+        if r.returncode:  # not a verdict on the identity: Git itself could not answer here
+            raise ForgeError(f"git var {var} failed while checking the configured identity: {r.stderr.strip()}")
+        if not r.stdout.startswith(f"{name} <{email}> "):
             return False
     return True
 

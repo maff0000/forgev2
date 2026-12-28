@@ -393,25 +393,60 @@ class IdentityGate(Base):
                 self.assertEqual((json.loads(r.stdout)["resumed"], json.loads(r.stdout)["identity"]), (True, who))
         self.assertEqual(load(self.ledger)["identity"], dict(self.AGENT, source=p))
 
-    def test_a_commit_rewritten_by_a_hook_is_not_recorded_as_the_candidate(self):
+    HOOK_ENV = "REWRITING=1 GIT_COMMITTER_NAME=hook GIT_COMMITTER_EMAIL=h@invalid.example"
+
+    def commit_under_a_hook(self, body, identity=True):
+        """Start a Work Order, plant a post-commit hook in the PL-owned Git directory, commit."""
         self.need_gitleaks()
-        r = self.start("--known-commit", self.base, env=dict(self.env, FORGE_IDENTITY_FILE=self.identity_file()))
+        env = dict(self.env, FORGE_IDENTITY_FILE=self.identity_file()) if identity else self.env
+        r = self.start("--known-commit", self.base, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
         info = json.loads(r.stdout)
         self.wt, self.ledger, self.scratch, self.records = info["worktree"], info["ledger"], info["scratch"], info["records"]
         hook = os.path.join(self.root, ".git", "hooks", "post-commit")
         os.makedirs(os.path.dirname(hook), exist_ok=True)
         with open(hook, "w") as f:
-            f.write("#!/bin/sh\n[ -n \"$REWRITING\" ] && exit 0\n"
-                    "REWRITING=1 GIT_COMMITTER_NAME=hook GIT_COMMITTER_EMAIL=h@invalid.example "
-                    "git commit -q --amend --no-edit --author='hook <h@invalid.example>'\n")
+            f.write("#!/bin/sh\n[ -n \"$REWRITING\" ] && exit 0\n" + body + "\n")
         os.chmod(hook, 0o755)
         self.engineer("x = 1\n")
+        before = open(self.ledger).read()
         r = self.commit()
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn("does not carry the identity", r.stderr)
         self.assertIsNone(load(self.ledger)["candidate"])
+        self.assertEqual(open(self.ledger).read(), before)  # nothing recorded
+        return r
+
+    def test_a_commit_rewritten_by_a_hook_is_not_recorded_as_the_candidate(self):
+        r = self.commit_under_a_hook(f"{self.HOOK_ENV} git commit -q --amend --no-edit --author='hook <h@invalid.example>'")
+        self.assertIn("does not carry the identity", r.stderr)
         self.assertEqual(self.sh("git log -1 --format='%an|%cn'", cwd=self.wt).stdout.strip(), "hook|hook")
+
+    def test_a_commit_whose_committer_alone_was_changed_is_not_recorded(self):
+        r = self.commit_under_a_hook(f"{self.HOOK_ENV} git commit -q --amend --no-edit")
+        self.assertIn("does not carry the identity", r.stderr)
+        self.assertEqual(self.sh("git log -1 --format='%an|%cn'", cwd=self.wt).stdout.strip(),
+                         f"{self.AGENT['name']}|hook")
+
+    def test_a_rewritten_commit_hidden_under_a_second_one_is_not_recorded(self):
+        # the tip carries the recorded identity; the commit beneath it does not
+        r = self.commit_under_a_hook(f"{self.HOOK_ENV} git commit -q --amend --no-edit --author='hook <h@invalid.example>'\n"
+                                     "REWRITING=1 git commit -q --allow-empty -m second")
+        self.assertIn("exactly the one commit", r.stderr)
+        self.assertEqual(self.sh("git log -2 --format='%an'", cwd=self.wt).stdout.split(),
+                         [self.AGENT["name"], "hook"])
+
+    def test_a_second_commit_added_by_a_hook_is_not_recorded_with_no_identity_configured_either(self):
+        r = self.commit_under_a_hook("REWRITING=1 git commit -q --allow-empty -m second", identity=False)
+        self.assertIn("exactly the one commit", r.stderr)
+
+    def test_resuming_a_work_order_with_no_recorded_identity_still_needs_the_accounts(self):
+        self.started()
+        env = {k: v for k, v in self.env.items() if not k.startswith(("GIT_AUTHOR_", "GIT_COMMITTER_"))}
+        with open(os.path.join(self.tmp, ".gitconfig"), "w") as f:
+            f.write("[user]\n\tuseConfigOnly = true\n")
+        r = self.start("--known-commit", self.base, env=env)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("no Git author identity", r.stderr)
 
     def test_an_empty_variable_means_no_configured_identity_whatever_is_installed(self):
         from unittest import mock
@@ -456,6 +491,7 @@ class IdentityGate(Base):
             (self.identity_file(json.dumps({"name": "a", "email": '"a"@b,'}), name="q3.json"), "not usable"),
             (self.identity_file('{"name": "a\\ud800", "email": "a@b"}', name="sur.json"), "not usable"),
             (self.identity_file(json.dumps({"name": "a\u202eb", "email": "a@b"}), name="rtl.json"), "not usable"),
+            (self.identity_file(json.dumps({"name": "a\u200fb", "email": "a@b"}), name="rlm.json"), "not usable"),
             (self.identity_file(json.dumps(dict(self.AGENT, name="n" * 5000)), name="big.json"), "must hold exactly"),
             (os.path.join(self.identity_file(name="file.json"), "x"), "regular file"),
         ]

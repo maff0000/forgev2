@@ -54,10 +54,18 @@ def main():
             raise F.ForgeError("gitleaks reported a likely secret; nothing was committed")
         F.wgit(d, "-c", f"core.hooksPath={os.path.join(d['common_dir'], 'hooks')}", "commit", "-q", "-m", o.message)
         head = F.wgit(d, "rev-parse", "HEAD")
+        # Exactly the one commit made here may stand on the anchor, and it carries the identity recorded
+        # for the Work Order: a hook in the PL-owned Git directory can amend it or add commits beside it.
+        if F.wgit(d, "rev-list", f"{anchor}..{head}").split() != [head]:
+            raise F.ForgeError("the branch does not end in exactly the one commit made here (a hook in the Git "
+                               "directory can add or rewrite commits); nothing is recorded as a candidate and "
+                               "the Work Order must be BLOCKED")
         ident = d.get("identity")
         if ident:
             who = f"{ident['name']} <{ident['email']}>"
-            if F.wgit(d, "log", "-1", "--format=%an <%ae>|%cn <%ce>", head) != f"{who}|{who}":
+            raw = F.wgit(d, "cat-file", "commit", head).split("\n\n", 1)[0].splitlines()
+            by = [ln.rsplit(" ", 2)[0] for ln in raw if ln.startswith(("author ", "committer "))]
+            if by != [f"author {who}", f"committer {who}"]:
                 raise F.ForgeError("the commit does not carry the identity recorded for this Work Order (a hook "
                                    "in the Git directory can rewrite a commit); it is not a candidate and the "
                                    "Work Order must be BLOCKED")
