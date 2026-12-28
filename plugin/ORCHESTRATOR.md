@@ -38,7 +38,7 @@ Start one fresh PL process per Work Order from the Orchestrator's root session, 
 # ENGINE, ROOT and WORKTREES are absolute paths: ENGINE is the engine checkout; ROOT and WORKTREES as in the Work Order
 d=$(mktemp -d) && cd "$d" && env -i HOME=/root USER=root LOGNAME=root SHELL=/bin/bash PATH=/usr/local/bin:/usr/bin:/bin LC_ALL=C \
   FORGE_ALLOW_ROOT=1 DISABLE_AUTOUPDATER=1 GIT_OPTIONAL_LOCKS=0 PYTHONDONTWRITEBYTECODE=1 CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 \
-  BASH_DEFAULT_TIMEOUT_MS=2400000 BASH_MAX_TIMEOUT_MS=2400000 \
+  BASH_DEFAULT_TIMEOUT_MS=4200000 BASH_MAX_TIMEOUT_MS=4200000 \
   /usr/local/bin/claude -p \
   --plugin-dir "${ENGINE:?}/plugin" \
   --add-dir "${ROOT:?}" --add-dir "${WORKTREES:?}" \
@@ -52,7 +52,7 @@ ForgeV2's tools run locally: `HOST` must be this machine, otherwise the Work Ord
 Start it in an empty directory, never inside `ROOT` or a worktree: Claude
 loads project settings and CLAUDE.md from its starting directory, and worktree
 contents are written by agents. The Bash timeouts let one
-`forge-dispatch` call wait for a specialist (up to 30 minutes each). The PL does not ask questions
+`forge-dispatch` call wait for a specialist (up to 60 minutes each). The PL does not ask questions
 mid-run. It returns only when it has reached a final status.
 
 ## 3. Validate the response

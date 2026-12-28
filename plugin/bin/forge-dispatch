@@ -31,7 +31,7 @@ sys.dont_write_bytecode = True  # before any local import (F2)
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
 import forgelib as F  # noqa: E402
 
-TIMEOUT = 1800  # seconds per specialist run
+TIMEOUT = 3600  # seconds per specialist run
 
 
 def parse_args(argv):
