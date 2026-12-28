@@ -97,8 +97,26 @@ def git(*args, cwd=None, check=True, env=None):
 
 
 IDENTITY_FILE = "/etc/forgev2/identity.json"
-_IDENT_NAME = re.compile(r"[^\x00-\x1f\x7f<>]{1,100}")
-_IDENT_EMAIL = re.compile(r"[^\x00-\x20\x7f<>@]{1,100}@[^\x00-\x20\x7f<>@]{1,150}")
+_IDENT_BAD = "\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069<>"  # controls, line and direction marks
+_IDENT_NAME = re.compile(f"[^{_IDENT_BAD}]{{1,100}}")
+_IDENT_EMAIL = re.compile(f"[^{_IDENT_BAD} @]{{1,100}}@[^{_IDENT_BAD} @]{{1,150}}")
+
+
+def _git_records_verbatim(name, email):
+    """Git cleans an identity before it records it (quotes, a trailing backslash, some
+    punctuation at either end). Only an identity Git records exactly as written is accepted,
+    so that the ledger and the commits cannot disagree."""
+    try:
+        (name + email).encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    env = {"GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": email,
+           "GIT_COMMITTER_NAME": name, "GIT_COMMITTER_EMAIL": email}
+    for var in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
+        r = git_run("var", var, env=env)
+        if r.returncode or not r.stdout.startswith(f"{name} <{email}> "):
+            return False
+    return True
 
 
 def configured_identity():
@@ -106,34 +124,46 @@ def configured_identity():
     file `{"name": ..., "email": ...}` at IDENTITY_FILE (or at FORGE_IDENTITY_FILE; the path used
     is recorded with it). Returns None when there is no such file, or when FORGE_IDENTITY_FILE is
     set and empty: the invoking account's Git identity is then used, as before, and the ledger
-    holds no identity, which whoever publishes can see. The file and its directory must belong to root or to the
-    invoking account and not be writable by anyone else, and the file must not be a link.
-    Under a root PL this keeps a mistake out; it is not a boundary against the PL."""
+    holds no identity. The file and its directory must belong to root or to the invoking account
+    and not be writable by anyone else (the directory itself only, as for the gitleaks binary),
+    and the file must not be a link. Under a root PL this keeps a mistake out; it is not a
+    boundary against the PL."""
     named = os.environ.get("FORGE_IDENTITY_FILE")
     if named == "":  # set and empty: no configured identity, whatever the installation has
         return None
     path = os.path.abspath(named or IDENTITY_FILE)
     try:
-        st = os.lstat(path)
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except FileNotFoundError:
         if named:
             raise ForgeError(f"FORGE_IDENTITY_FILE names {path}, which does not exist")
         return None
-    if not stat.S_ISREG(st.st_mode):
-        raise ForgeError(f"{path} must be a regular file, not a link")
-    for q, s in ((path, st), (os.path.dirname(path), os.stat(os.path.dirname(path)))):
-        if s.st_uid not in (0, os.geteuid()) or s.st_mode & 0o022:
-            raise ForgeError(f"{q} must belong to root or this account and not be group/world-writable")
+    except OSError as e:
+        raise ForgeError(f"{path} must be a regular file, not a link ({e.strerror})")
     try:
-        with open(path, encoding="utf-8") as f:
-            j = json.loads(f.read(4096))
-    except (OSError, ValueError) as e:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise ForgeError(f"{path} must be a regular file, not a link")
+        for q, s in ((path, st), (os.path.dirname(path), os.stat(os.path.dirname(path)))):
+            if s.st_uid not in (0, os.geteuid()) or s.st_mode & 0o022:
+                raise ForgeError(f"{q} must belong to root or this account and not be group/world-writable")
+        raw = os.read(fd, 4097)
+    except OSError as e:
+        raise ForgeError(f"{path} cannot be read: {e.strerror}")
+    finally:
+        os.close(fd)
+    try:
+        j = json.loads(raw[:4096].decode("utf-8")) if len(raw) <= 4096 else None
+    except ValueError as e:
         raise ForgeError(f"{path} is not readable JSON: {e}")
     if not isinstance(j, dict) or set(j) != {"name", "email"} or not all(isinstance(v, str) for v in j.values()):
         raise ForgeError(f'{path} must hold exactly {{"name": "...", "email": "..."}}')
-    if not _IDENT_NAME.fullmatch(j["name"]) or j["name"] != j["name"].strip() or not _IDENT_EMAIL.fullmatch(j["email"]):
-        raise ForgeError(f"{path}: the name or the email is not usable as a Git identity")
-    return {"name": j["name"], "email": j["email"], "source": path}
+    name, email = j["name"], j["email"]
+    if not (_IDENT_NAME.fullmatch(name) and name == name.strip() and _IDENT_EMAIL.fullmatch(email)
+            and _git_records_verbatim(name, email)):
+        raise ForgeError(f"{path}: the name or the email is not usable as a Git identity "
+                         "(Git would not record it exactly as written)")
+    return {"name": name, "email": email, "source": path}
 
 
 def wt_env(d):

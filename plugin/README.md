@@ -126,12 +126,15 @@ sets: its proxy password (the proxy allows no hosts) and its session-inbox token
   credentials in URLs), top-level checkout, known commit and worktree history.
   Re-checked before every dispatch, commit and push. Pushes go to the verified URL.
 - **Commit identity:** when the installation names one (`/etc/forgev2/identity.json`,
-  `{"name": ..., "email": ...}`, root-owned), `forge-start` records it in the ledger and every
-  commit of the Work Order carries it as author and committer, whatever the account's own Git
-  identity or environment says. Without the file the account's identity is used and the ledger
-  holds none. Under a root PL this keeps a person's name off delivery commits by default; it is
-  not a boundary: `FORGE_IDENTITY_FILE` can name another file or, set empty, none, and the
-  ledger shows which.
+  `{"name": ..., "email": ...}`, owned by root or by the account that runs the PL),
+  `forge-start` records it in the ledger for a new Work Order, and `forge-commit` makes every
+  commit of that Work Order with it as author and committer, whatever the account's own Git
+  identity or environment says, and refuses to record a commit that does not carry it. Only an
+  identity Git records exactly as written is accepted. Without the file the account's identity
+  is used and the ledger holds none. Under a root PL this keeps a person's name off delivery
+  commits by default; it is not a boundary: `FORGE_IDENTITY_FILE` can name another file or, set
+  empty, none (the ledger shows which), and a hook in the PL-owned Git directory can still
+  rewrite a commit, which `forge-commit` then refuses.
 - **Ledger:** results bound to dispatches and candidates; a `pass`/`completed`
   only if the specialist reported it; the 4-execution limit and escalations are
   binding; a closed Work Order cannot change.

@@ -380,10 +380,51 @@ class IdentityGate(Base):
         self.assertEqual(self.commit().returncode, 0)  # run with the account's identity ("t") in its environment
         self.assertEqual(self.sh("git log -1 --format='%an <%ae>|%cn <%ce>'", cwd=self.wt).stdout.strip(),
                          f"{who}|{who}")
-        os.remove(p)  # fixed at the start: a resume does not read the file again
-        r = self.start("--known-commit", self.base)
+        # fixed at the start: a resume uses the recorded identity and does not read the file,
+        # whether it has gone, is now unusable, or names someone else
+        for now in (None, "not json", json.dumps({"name": "other", "email": "o@invalid.example"})):
+            if now is None:
+                os.remove(p)
+            else:
+                self.identity_file(now)
+            for env in (self.env, dict(self.env, FORGE_IDENTITY_FILE=p)):
+                r = self.start("--known-commit", self.base, env=env)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual((json.loads(r.stdout)["resumed"], json.loads(r.stdout)["identity"]), (True, who))
+        self.assertEqual(load(self.ledger)["identity"], dict(self.AGENT, source=p))
+
+    def test_a_commit_rewritten_by_a_hook_is_not_recorded_as_the_candidate(self):
+        self.need_gitleaks()
+        r = self.start("--known-commit", self.base, env=dict(self.env, FORGE_IDENTITY_FILE=self.identity_file()))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual((json.loads(r.stdout)["resumed"], json.loads(r.stdout)["identity"]), (True, who))
+        info = json.loads(r.stdout)
+        self.wt, self.ledger, self.scratch, self.records = info["worktree"], info["ledger"], info["scratch"], info["records"]
+        hook = os.path.join(self.root, ".git", "hooks", "post-commit")
+        os.makedirs(os.path.dirname(hook), exist_ok=True)
+        with open(hook, "w") as f:
+            f.write("#!/bin/sh\n[ -n \"$REWRITING\" ] && exit 0\n"
+                    "REWRITING=1 GIT_COMMITTER_NAME=hook GIT_COMMITTER_EMAIL=h@invalid.example "
+                    "git commit -q --amend --no-edit --author='hook <h@invalid.example>'\n")
+        os.chmod(hook, 0o755)
+        self.engineer("x = 1\n")
+        r = self.commit()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("does not carry the identity", r.stderr)
+        self.assertIsNone(load(self.ledger)["candidate"])
+        self.assertEqual(self.sh("git log -1 --format='%an|%cn'", cwd=self.wt).stdout.strip(), "hook|hook")
+
+    def test_an_empty_variable_means_no_configured_identity_whatever_is_installed(self):
+        from unittest import mock
+        p = self.identity_file()
+        with mock.patch.object(F, "IDENTITY_FILE", p):
+            with mock.patch.dict(os.environ, {"FORGE_IDENTITY_FILE": ""}):
+                self.assertIsNone(F.configured_identity())
+            env = {k: v for k, v in os.environ.items() if k != "FORGE_IDENTITY_FILE"}
+            with mock.patch.dict(os.environ, env, clear=True):
+                self.assertEqual(F.configured_identity(), dict(self.AGENT, source=p))
+        with mock.patch.object(F, "IDENTITY_FILE", os.path.join(self.tmp, "none", "identity.json")):
+            with mock.patch.dict(os.environ, env, clear=True):
+                self.assertIsNone(F.configured_identity())  # nothing installed and nothing named
 
     def test_an_unusable_identity_file_is_refused_before_any_change(self):
         good = json.dumps(self.AGENT)
@@ -408,6 +449,15 @@ class IdentityGate(Base):
             (self.identity_file(json.dumps({"name": "a", "email": "a<b@c"}), name="lt.json"), "not usable"),
             (self.identity_file(json.dumps({"name": "a", "email": "no-at-sign"}), name="at.json"), "not usable"),
             (self.identity_file(json.dumps({"name": "", "email": "a@b"}), name="empty.json"), "not usable"),
+            # values Git would clean before recording them: the ledger and the commits would disagree
+            (self.identity_file(json.dumps({"name": "'agent'", "email": "a@b"}), name="q1.json"), "not usable"),
+            (self.identity_file(json.dumps({"name": "agent\\", "email": "a@b"}), name="bs.json"), "not usable"),
+            (self.identity_file(json.dumps({"name": 'a "q"', "email": "a@b"}), name="q2.json"), "not usable"),
+            (self.identity_file(json.dumps({"name": "a", "email": '"a"@b,'}), name="q3.json"), "not usable"),
+            (self.identity_file('{"name": "a\\ud800", "email": "a@b"}', name="sur.json"), "not usable"),
+            (self.identity_file(json.dumps({"name": "a\u202eb", "email": "a@b"}), name="rtl.json"), "not usable"),
+            (self.identity_file(json.dumps(dict(self.AGENT, name="n" * 5000)), name="big.json"), "must hold exactly"),
+            (os.path.join(self.identity_file(name="file.json"), "x"), "regular file"),
         ]
         for path, why in cases:
             r = self.start(env=dict(self.env, FORGE_IDENTITY_FILE=path))

@@ -28,6 +28,8 @@ install -o root -g root -m 0755 ~/.local/share/claude/versions/<version> /usr/lo
 install -d -o root -g root -m 0755 /etc/forgev2
 printf '{"name": "%s", "email": "%s"}\n' "<agent name>" "<agent email>" > /etc/forgev2/identity.json
 chmod 0644 /etc/forgev2/identity.json
+#    (the name and the email must not contain " or \; forge-start refuses an identity that Git
+#    would not record exactly as written)
 #    Without that file delivery commits carry root's own Git identity (often a person's), and
 #    forge-start refuses to start if root has none:
 #    git config --global user.name "<name>"; git config --global user.email "<email>"
