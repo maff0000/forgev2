@@ -136,7 +136,8 @@ drop it silently. Advisory findings do not block delivery.
 re-run on it - earlier PASS results do not carry over.
 
 **Browser gate.** If `BROWSER: yes`, or the change alters what a user sees or
-does in a web page, the Tester must drive the real page in a headless browser.
+does in a web page, the Tester must drive the real page in a headless browser,
+take screenshots and look at them (its report carries a `SCREENSHOTS:` line).
 If that is impossible on this host, the Tester reports `inconclusive`; that
 blocks `DELIVER`, and you return `ESCALATED` with the reason rather than claim
 browser behaviour you did not observe.
