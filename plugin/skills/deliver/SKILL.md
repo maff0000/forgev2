@@ -43,8 +43,8 @@ forge-start --wo <WO> --repo <OWNER/NAME> --host <HOST> --root <ROOT> \
 
 It rejects a wrong owner/name, look-alike remotes, a mismatched push URL, a
 missing known commit, or a worktree of the wrong repository, then creates branch
-`forge/<WO>` in its own worktree, shares the worktree and a scratch directory with
-the specialists, and opens the ledger in your private state directory (never in
+`forge/<WO>` in its own worktree, shares the worktree and a scratch area with
+the specialists (each starts in a directory of its own inside it), and opens the ledger in your private state directory (never in
 the worktree). It prints `worktree`, `scratch`, `records` and `base_sha`.
 `records` is your private directory for prompts and the report.
 A rejection is `BLOCKED` with its message. Never work around it (no cloning,
@@ -54,7 +54,8 @@ Treat the ForgeV2 engine and Foundry installation paths as immutable for every
 application WO. Changes to either are separate, expressly authorised framework WOs.
 
 From here, the Engineer changes the printed worktree; you never edit it (or
-`ROOT`) yourself, and you never write into the scratch directory.
+`ROOT`) yourself, and you never write into the scratch area. Do not name a scratch
+directory in a prompt: the engine tells each specialist its own.
 
 ## 3. The delivery loop
 
@@ -109,7 +110,7 @@ again with that correction (the decision is `COMMIT`, which allows it). Otherwis
 returned as `BLOCKED`.
 
 **Reviewer prompt** is the same methodology for every WO: worktree path, candidate
-SHA, base SHA, scratch directory, the WO text verbatim, and "assess independently". Never pass the
+SHA, base SHA, the WO text verbatim, and "assess independently". Never pass the
 Engineer's reasoning, your suspicions, or earlier findings (a correction round
 re-reviews from scratch). Test before sending: would this sentence fit any WO? If
 not, it is a hint - leave it out. The prompt files and forge-dispatch's captured

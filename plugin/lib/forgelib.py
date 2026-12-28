@@ -866,14 +866,36 @@ def sandbox_settings(role, tools, worktree, scratch, home, private, git_dirs):
     }
 
 
+def role_scratch(d, role):
+    """The directory one role starts in and is told to use: its own, inside the Work Order's
+    scratch area. Reviewers run at the same time; in one shared directory they overwrote each
+    other's files. This is a separation by default location only: the sandbox still lets every
+    specialist write anywhere in the scratch area (sandbox_settings)."""
+    return os.path.join(d["scratch"], role)
+
+
+def ensure_role_scratch(d, role):
+    """Create the role's directory if it is missing (a Work Order started by an older engine) and
+    refuse anything that is not a real directory: the Engineer can write in the scratch area and
+    could leave a link there for a reviewer to start in."""
+    own = role_scratch(d, role)
+    try:
+        os.mkdir(own, 0o700)
+    except FileExistsError:
+        pass
+    if not stat.S_ISDIR(os.lstat(own).st_mode):
+        raise ForgeError(f"{own} is not a directory; no specialist starts there")
+    return own
+
+
 def specialist_command(d, role, home, exe=CLAUDE):
-    """The fixed command line, environment and working directory (scratch) for one specialist
-    run in a fresh HOME. Returns (argv, env, cwd)."""
+    """The fixed command line, environment and working directory (the role's own directory in
+    the scratch area) for one specialist run in a fresh HOME. Returns (argv, env, cwd)."""
     tools, body = load_role(role)
-    wt, scratch = d["worktree"], d["scratch"]
+    wt, scratch, own = d["worktree"], d["scratch"], role_scratch(d, role)
     private = private_paths()
     require_outside_private(wt, scratch, home)
-    system = (f"{body}\n\nForgeV2 assignment: role {role}; worktree {wt}; scratch directory {scratch} "
+    system = (f"{body}\n\nForgeV2 assignment: role {role}; worktree {wt}; scratch directory {own} "
               "(your starting directory; use `git -C <worktree>` and absolute paths for the worktree). "
               "You run in a sandbox: Git metadata, the delivery record, the PL's files and the network "
               "are not available to you" + ("" if role == "engineer" else ", and the worktree is read-only") + ".")
@@ -887,7 +909,7 @@ def specialist_command(d, role, home, exe=CLAUDE):
            "USER": user, "LOGNAME": user, "SHELL": "/bin/bash", "LANG": "C.UTF-8",
            "CLAUDE_CONFIG_DIR": claude_config_dir(), "DISABLE_AUTOUPDATER": "1",
            "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "FORGE_ROLE": role}
-    return argv, env, scratch
+    return argv, env, own
 
 
 # --- gitleaks ---------------------------------------------------------------

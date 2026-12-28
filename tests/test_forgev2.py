@@ -13,6 +13,7 @@ import os
 import random
 import shutil
 import socket
+import stat
 import string
 import subprocess
 import sys
@@ -679,6 +680,20 @@ class Dispatch(Base):
         settings = json.loads(argv[argv.index("--settings") + 1])
         self.assertTrue(settings["sandbox"]["enabled"] and settings["sandbox"]["failIfUnavailable"])
 
+    def test_a_link_planted_as_a_roles_directory_is_a_void_and_nothing_starts(self):
+        self.fake_report("engineer", "STATUS: completed")
+        own = os.path.join(self.scratch, "engineer")
+        os.rmdir(own)
+        os.symlink(self.wt, own)
+        r = self.dispatch("engineer")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("NO RESULT", r.stdout)
+        self.assertIn("is not a directory", r.stdout)
+        self.assertFalse(os.path.exists(os.path.join(self.fake, "engineer.prompt")))  # the fake Claude never ran
+        d = load(self.ledger)
+        self.assertEqual([e["exit"] for e in d["events"] if e["type"] == "dispatched"], [127])
+        self.assertEqual([e["outcome"] for e in d["events"] if e["type"] == "result"], ["void"])
+
     def test_failed_run_is_recorded_void(self):
         self.fake_report("engineer", "STATUS: completed", exit_code=3)
         r = self.dispatch("engineer")
@@ -774,8 +789,38 @@ class Sandbox(Base):
 
     def build(self, role):
         argv, env, cwd = F.specialist_command(self.d, role, self.home)
-        self.assertEqual(cwd, self.scratch)  # never start inside the repository
+        self.assertEqual(cwd, os.path.join(self.scratch, role))  # its own directory, never inside the repository
         return argv, env, json.loads(argv[argv.index("--settings") + 1])
+
+    def test_each_role_starts_in_a_directory_of_its_own(self):
+        """forge-start makes one directory per role in the scratch area; each specialist starts in
+        its own and is told that one. The sandbox paths are unchanged: a default location, not a rule."""
+        seen = set()
+        for role in F.ROLES:
+            argv, _, cwd = F.specialist_command(self.d, role, self.home)
+            self.assertTrue(os.path.isdir(cwd) and not os.path.islink(cwd), role)
+            self.assertEqual(stat.S_IMODE(os.stat(cwd).st_mode), 0o700, role)
+            system = argv[argv.index("--append-system-prompt") + 1]
+            self.assertIn(f"scratch directory {cwd} ", system)
+            self.assertNotIn(f"scratch directory {self.scratch} ", system)
+            settings = json.loads(argv[argv.index("--settings") + 1])
+            self.assertIn(self.scratch, settings["sandbox"]["filesystem"]["allowWrite"], role)
+            seen.add(cwd)
+        self.assertEqual(len(seen), len(F.ROLES))
+        self.assertEqual(sorted(os.listdir(self.scratch)), sorted(F.ROLES))
+
+    def test_a_missing_role_directory_is_made_and_a_planted_link_is_refused(self):
+        own = os.path.join(self.scratch, "auditor")
+        os.rmdir(own)  # a Work Order started by an engine that made no role directories
+        self.assertEqual(F.ensure_role_scratch(self.d, "auditor"), own)
+        self.assertTrue(os.path.isdir(own))
+        os.rmdir(own)
+        os.symlink(self.wt, own)  # the Engineer can write in the scratch area
+        self.assertRaises(F.ForgeError, F.ensure_role_scratch, self.d, "auditor")
+        os.remove(own)
+        with open(own, "w") as f:
+            f.write("x")
+        self.assertRaises(F.ForgeError, F.ensure_role_scratch, self.d, "auditor")
 
     def test_sandbox_is_mandatory_and_offline(self):
         for role in F.ROLES:

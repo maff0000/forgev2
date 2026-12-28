@@ -89,13 +89,13 @@ process with a fresh, empty HOME, started by `forge-dispatch` with fixed setting
 - Commands run in Claude Code's sandbox (bubblewrap, seccomp and a network proxy).
   If the sandbox cannot start, the run stops; nothing runs unsandboxed.
 - File tools (Read/Grep/Glob/Edit/Write) are limited by permission rules on the
-  same paths, enforced by Claude Code. The specialist starts in the scratch
-  directory, not in the repository.
+  same paths, enforced by Claude Code. The specialist starts in its own
+  directory inside the scratch area, not in the repository.
 
 | Specialist access (commands and file tools) | Engineer | Auditor, Tester, DevSecOps |
 | --- | --- | --- |
 | Worktree | read, write (not `.git` or `.forge`) | read only |
-| Scratch directory | read, write | read, write |
+| Scratch area (every role's directory in it) | read, write | read, write |
 | Worktree and common Git directories (refs, objects, hooks, config) | read only | read only |
 | PL home: Claude login, Git credentials, ledger, records, Claude config | no access | no access |
 | Other processes (including the PL's environment and memory) | not visible (own `/proc`) | not visible |
@@ -157,7 +157,9 @@ checks are pattern-based; it is not a security boundary.
   commands are offline. It can read the worktree, the project checkout and
   anything else the account can read outside the denied paths (as root, nearly
   everything), and it reports text back to the PL.
-- All specialists share the scratch directory.
+- Each specialist starts in a directory of its own inside the Work Order's scratch area, so that
+  reviewers running at the same time do not overwrite each other's files. This is a default
+  location, not a boundary: every specialist can still read and write the whole scratch area.
 - The PL is a Claude session reading text written by specialists (diffs,
   reports). Its tools bound what it can do, but prompt injection into the PL is
   not prevented.
