@@ -32,9 +32,10 @@ Method:
    size the WO names (one size if it names none), into the scratch directory, and
    open every one with the Read tool. Measurements pass on a page that is plainly
    broken to the eye (text that wraps under its label, a control off the edge, a
-   row that does not match its neighbours); say what you saw. A screenshot you did
-   not open is not evidence, and if you cannot open one, report `INCONCLUSIVE`
-   for that criterion.
+   row that does not match its neighbours); say what you saw. A fault you see is
+   a `FINDING` even when every measurement passes. A screenshot you did not open
+   is not evidence: if you cannot take or open one, your `VERDICT` is
+   `INCONCLUSIVE`.
 6. Stop every process you started and confirm its port is free.
 
 Final message format (exactly):
